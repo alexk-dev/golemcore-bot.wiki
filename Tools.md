@@ -10,7 +10,7 @@ All tools implement `ToolComponent` with `getDefinition()` (JSON Schema), `execu
 
 ---
 
-## Built-in Tools (9)
+## Built-in Tools (10)
 
 | Tool | Operations | Requires | Sandbox |
 |------|------------|----------|---------|
@@ -23,6 +23,7 @@ All tools implement `ToolComponent` with `getDefinition()` (JSON Schema), `execu
 | **BraveSearch** | search | `BRAVE_SEARCH_API_KEY` | -- |
 | **Weather** | get_weather | -- | -- |
 | **DateTime** | current_time, convert_timezone, date_math | -- | -- |
+| **VoiceResponse** | send_voice | `ELEVENLABS_API_KEY` | -- |
 
 ---
 
@@ -141,6 +142,23 @@ Time and date operations.
 ## Weather Tool
 
 Weather data via Open-Meteo API (free, no API key needed).
+
+---
+
+## VoiceResponse Tool
+
+LLM-initiated voice synthesis. Lets the LLM request that a response be delivered as voice audio.
+
+**Operation:**
+- `send_voice` -- Synthesize text to speech and send as voice message
+
+**Enable:**
+```bash
+VOICE_ENABLED=true
+ELEVENLABS_API_KEY=your-key
+```
+
+This is the secondary voice response mechanism. The primary mechanism is the voice prefix -- the LLM starts a response with a special prefix, which is auto-detected by `ResponseRoutingSystem`, stripped, and synthesized via TTS.
 
 ---
 

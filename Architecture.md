@@ -43,7 +43,7 @@ me.golemcore.bot
 +-- adapter/
 |   +-- inbound/
 |   |   +-- command/        CommandRouter (slash commands)
-|   |   +-- telegram/       TelegramAdapter, TelegramConfig
+|   |   +-- telegram/       TelegramAdapter, TelegramConfig, TelegramVoiceHandler
 |   +-- outbound/
 |       +-- browser/        PlaywrightAdapter
 |       +-- confirmation/   TelegramConfirmationAdapter
@@ -52,11 +52,12 @@ me.golemcore.bot
 |       +-- mcp/            McpClient, McpClientManager, McpToolAdapter
 |       +-- rag/            LightRagAdapter
 |       +-- storage/        LocalStorageAdapter
+|       +-- voice/          ElevenLabsAdapter (STT + TTS via ElevenLabs API)
 +-- domain/
 |   +-- component/          SkillComponent, ToolComponent, MemoryComponent, LlmComponent, etc.
 |   +-- loop/               AgentLoop, AgentLoopConfig, AgentContextHolder
 |   +-- model/              AgentContext, AgentSession, Message, Skill, ToolDefinition, etc.
-|   +-- service/            SessionService, SkillService, MemoryService, CompactionService, etc.
+|   +-- service/            SessionService, SkillService, MemoryService, CompactionService, VoiceResponseHandler, etc.
 |   +-- system/             Systems (ordered pipeline)
 +-- infrastructure/
 |   +-- config/             BotProperties, AutoConfiguration, ModelConfigService
@@ -65,12 +66,11 @@ me.golemcore.bot
 |   +-- i18n/               MessageService (en, ru)
 +-- port/
 |   +-- inbound/            ChannelPort, CommandPort
-|   +-- outbound/           LlmPort, StoragePort, EmbeddingPort, BrowserPort, VoicePort, McpPort, etc.
+|   +-- outbound/           LlmPort, StoragePort, EmbeddingPort, BrowserPort, VoicePort, McpPort, SessionPort, RagPort, ConfirmationPort
 +-- routing/                HybridSkillMatcher, LlmSkillClassifier, SkillEmbeddingStore
 +-- security/               InjectionGuard, InputSanitizer, AllowlistValidator, ContentPolicy
-+-- tools/                  FileSystemTool, ShellTool, BrowserTool, SkillManagementTool, etc.
++-- tools/                  FileSystemTool, ShellTool, BrowserTool, SkillManagementTool, VoiceResponseTool, etc.
 +-- usage/                  LlmUsageTracker
-+-- voice/                  WhisperSttAdapter, TelegramVoiceHandler
 ```
 
 ---
@@ -134,7 +134,7 @@ processMessage(Message)
 | `BrowserPort` | Headless browser operations | `PlaywrightAdapter` |
 | `RagPort` | LightRAG query and indexing | `LightRagAdapter` |
 | `ConfirmationPort` | Tool confirmation requests | `TelegramConfirmationAdapter` |
-| `VoicePort` | Speech-to-text and text-to-speech | `WhisperSttAdapter` |
+| `VoicePort` | Speech-to-text and text-to-speech | `ElevenLabsAdapter` |
 
 ---
 

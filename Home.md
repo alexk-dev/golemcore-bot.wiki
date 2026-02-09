@@ -11,7 +11,7 @@
 | Category | Highlights |
 |----------|-----------|
 | **Intelligent Processing** | Hybrid skill routing (semantic + LLM), dynamic model tier selection, context overflow protection, fragmented input detection |
-| **Tools** | 9 built-in tools, MCP protocol support, sandboxed execution, tool confirmation workflow |
+| **Tools** | 10 built-in tools, MCP protocol support, sandboxed execution, tool confirmation workflow |
 | **Advanced Capabilities** | Auto mode (autonomous goals), skill pipelines, RAG integration, LLM-powered compaction, modular system prompt |
 | **Multi-LLM & Channels** | OpenAI, Anthropic, Google, custom endpoints; Telegram channel with voice support |
 | **Security** | 5 security layers, rate limiting, user allowlists, tool confirmation |
@@ -55,7 +55,7 @@
 | Messaging | Telegram Bots | 8.2.0 |
 | Browser | Playwright | 1.49.0 |
 | HTTP Client | Feign + OkHttp | 13.5 + 4.12 |
-| Voice | Jaffree (FFmpeg) | 2023.09.10 |
+| Voice | ElevenLabs (STT + TTS) | API v1 |
 | Testing | JUnit 5 + Mockito | -- |
 | Code Quality | SpotBugs + PMD + JaCoCo | -- |
 
@@ -69,7 +69,6 @@
 |----------|-------------|
 | `OPENAI_API_KEY` | OpenAI API key (GPT-5.x, o1, o3) |
 | `ANTHROPIC_API_KEY` | Anthropic API key (Claude Opus/Sonnet) |
-| `GOOGLE_API_KEY` | Google API key (Gemini) |
 
 ### Feature Toggles
 
@@ -80,6 +79,7 @@
 | `RAG_ENABLED` | `false` | LightRAG long-term memory |
 | `AUTO_MODE_ENABLED` | `false` | Autonomous goal execution |
 | `MCP_ENABLED` | `true` | Model Context Protocol client |
+| `VOICE_ENABLED` | `false` | Voice processing (ElevenLabs STT/TTS) |
 
 See [[Configuration]] for the complete list of 80+ environment variables.
 

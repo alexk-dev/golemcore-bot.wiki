@@ -232,22 +232,26 @@ BOT_AUTO_NOTIFY_MILESTONES=true
 
 ---
 
-## Voice (Experimental)
+## Voice (ElevenLabs STT + TTS)
+
+ElevenLabs provides both speech-to-text and text-to-speech. No FFmpeg needed.
 
 ```bash
-# Speech-to-Text
 VOICE_ENABLED=true
-BOT_VOICE_STT_PROVIDER=whisper
-BOT_VOICE_STT_MODEL=whisper-1
-
-# Text-to-Speech
-BOT_VOICE_TTS_PROVIDER=elevenlabs
-BOT_VOICE_TTS_VOICE_ID=21m00Tcm4TlvDq8ikWAM
+ELEVENLABS_API_KEY=your-key-here
+ELEVENLABS_VOICE_ID=21m00Tcm4TlvDq8ikWAM        # Default voice
+ELEVENLABS_TTS_MODEL=eleven_multilingual_v2       # TTS model (29+ languages)
+ELEVENLABS_STT_MODEL=scribe_v1                    # STT model
+ELEVENLABS_SPEED=1.0                              # Speech speed
 
 # Telegram
 BOT_VOICE_TELEGRAM_RESPOND_WITH_VOICE=true
 BOT_VOICE_TELEGRAM_TRANSCRIBE_INCOMING=true
 ```
+
+**Voice response mechanisms:**
+- **Primary:** LLM starts response with voice prefix -- auto-detected, stripped, synthesized
+- **Secondary:** `send_voice` tool for explicit voice output
 
 ---
 
