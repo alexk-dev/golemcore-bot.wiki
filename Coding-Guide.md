@@ -42,7 +42,7 @@ feat(tools): add BrowserTool screenshot mode
 fix(llm): handle empty response from Anthropic API
 refactor(routing): extract MessageContextAggregator
 test(mcp): add McpClient lifecycle tests
-chore: upgrade langchain4j to 1.0.0-beta2
+chore: upgrade langchain4j to 1.11.0
 feat(skills)!: rename nextSkill to next_skill in YAML
 ```
 
