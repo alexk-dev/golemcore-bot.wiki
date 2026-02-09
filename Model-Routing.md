@@ -61,7 +61,7 @@ User Message
     |  continuation, lowercase_start, previous_incomplete
     |  Threshold: >= 2 signals = fragmented
     v
-[Stage 1: Semantic Pre-filter] (~5ms)
+[Stage 1: Semantic Pre-filter]
     |  Embedding via EmbeddingPort (text-embedding-3-small)
     |  Cosine similarity against indexed skill embeddings
     |  Returns top-K candidates (K=5, min_score=0.6)
@@ -71,7 +71,7 @@ User Message
     +-- Score < 0.95?
         |
         v
-[Stage 2: LLM Classifier] (~200-400ms)
+[Stage 2: LLM Classifier]
         |  Fast model receives candidates + conversation context
         |  Returns: {"skill", "confidence", "model_tier", "reason"}
         v
@@ -231,7 +231,7 @@ Layer 3: Emergency Truncation (error recovery, order=30 retry)
 [SkillRouting] Routing query: 'write a Python function for sorting'
 [SkillMatcher] Semantic search returned 3 candidates
 [SkillMatcher] Top candidate: coding-assistant (score: 0.870)
-[Classifier] LLM responded in 285ms
+[Classifier] LLM responded
 [SkillRouting] MATCHED: skill=coding-assistant, tier=coding
 [LLM] Model tier: coding, selected model: openai/gpt-5.2, reasoning: medium
 ```

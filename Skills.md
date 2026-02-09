@@ -237,8 +237,8 @@ A skill can have both `next_skill` (fallback) and `conditional_next_skills` (exp
 2-stage hybrid routing selects the best skill:
 
 **Stage 0:** Fragmented input detection -- aggregates split messages
-**Stage 1:** Semantic search (~5ms) -- embedding similarity
-**Stage 2:** LLM classifier (~200-400ms) -- accurate selection
+**Stage 1:** Semantic search -- embedding similarity
+**Stage 2:** LLM classifier -- accurate selection
 
 Classifier is skipped if semantic score > 0.95.
 

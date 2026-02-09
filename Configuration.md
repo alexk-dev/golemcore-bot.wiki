@@ -152,7 +152,7 @@ User must approve destructive operations.
 ## Rate Limiting
 
 ```bash
-# Per-User
+# Request Limits
 BOT_RATE_LIMIT_USER_REQUESTS_PER_MINUTE=20
 BOT_RATE_LIMIT_USER_REQUESTS_PER_HOUR=100
 BOT_RATE_LIMIT_USER_REQUESTS_PER_DAY=500

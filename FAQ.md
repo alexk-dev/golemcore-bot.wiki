@@ -73,7 +73,7 @@ BOT_ROUTER_SMART_MODEL=anthropic/claude-opus-4-6
 
 ### What is "skill routing"?
 
-Matches user messages to specialized skills (prompt + tools). 3 stages: fragment detection, semantic search (~5ms), LLM classifier (~200ms). See [[Model Routing]].
+Matches user messages to specialized skills (prompt + tools). 3 stages: fragment detection, semantic search, LLM classifier. See [[Model Routing]].
 
 ### What is "auto mode"?
 

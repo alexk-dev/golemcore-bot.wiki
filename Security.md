@@ -15,7 +15,7 @@ User Input
 [1] AllowlistValidator      -- User allow/blocklist (Telegram)
     |
     v
-[2] InputSanitizer           -- OWASP HTML sanitizer, max input length
+[2] InputSanitizer           -- Unicode normalization, max input length
     |
     v
 [3] InjectionGuard           -- Path traversal, command injection, prompt injection
@@ -47,7 +47,7 @@ Only listed Telegram user IDs can use the bot. All others are silently ignored.
 
 ## Layer 2: Input Sanitization
 
-OWASP HTML sanitizer removes dangerous HTML/script tags. Input length enforced.
+Unicode normalization (NFC), invisible/control character removal, BiDi override protection. Input length enforced.
 
 ```bash
 BOT_SECURITY_SANITIZE_INPUT=true
@@ -147,7 +147,7 @@ TOOL_CONFIRMATION_TIMEOUT=60  # seconds
 
 | Tier | Default Limit |
 |------|--------------|
-| Per user | 20/min, 100/hr, 500/day |
+| Request | 20/min, 100/hr, 500/day |
 | Per channel | 30 msg/sec |
 | Per LLM provider | 60 req/min |
 
@@ -241,9 +241,9 @@ Use a secrets manager (AWS Secrets Manager, HashiCorp Vault, Docker Secrets) ins
 | Class | Package | Purpose |
 |-------|---------|---------|
 | `AllowlistValidator` | `security` | User allowlist/blocklist |
-| `InputSanitizer` | `security` | OWASP HTML sanitizer, length check |
+| `InputSanitizer` | `security` | Unicode normalization, length check |
 | `InjectionGuard` | `security` | Path traversal, command/prompt injection detection |
 | `ContentPolicy` | `security` | Content filtering rules |
 | `ToolConfirmationPolicy` | `domain.service` | Determines which tools need confirmation |
-| `TokenBucketRateLimiter` | `ratelimit` | Per-user/channel/LLM rate limiting |
+| `TokenBucketRateLimiter` | `ratelimit` | Request/channel/LLM rate limiting |
 | `InputSanitizationSystem` | `domain.system` | Pipeline system (order=10) |

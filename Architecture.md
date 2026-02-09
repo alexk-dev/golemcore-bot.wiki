@@ -81,7 +81,7 @@ The core message processing is an **ordered pipeline of specialized systems**. E
 
 | Order | System | Purpose |
 |-------|--------|---------|
-| 10 | `InputSanitizationSystem` | HTML sanitization, input length check, injection detection |
+| 10 | `InputSanitizationSystem` | Unicode normalization, input length check, injection detection |
 | 15 | `SkillRoutingSystem` | Fragmented input aggregation, semantic search, LLM classifier; sets activeSkill and modelTier |
 | 18 | `AutoCompactionSystem` | Context overflow prevention -- estimates tokens and compacts if needed |
 | 20 | `ContextBuildingSystem` | Assembles system prompt from memory, active skill, available tools; starts MCP servers |
@@ -180,8 +180,8 @@ See [[Model Routing]] for the full routing flow.
 ### Hybrid Skill Routing (2-stage)
 
 1. **Stage 0:** Fragmented input detection via `MessageContextAggregator`
-2. **Stage 1:** Semantic pre-filter (~5ms) via embeddings
-3. **Stage 2:** LLM classifier (~200-400ms) for final selection
+2. **Stage 1:** Semantic pre-filter via embeddings
+3. **Stage 2:** LLM classifier for final selection
 4. Skip classifier if semantic score > 0.95
 
 See [[Model Routing]] and [[Skills]] for details.
