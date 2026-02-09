@@ -112,7 +112,7 @@ All memory layers formatted as markdown for the system prompt:
 ```markdown
 ## Long-term Memory
 User prefers concise responses.
-Project uses Spring Boot 3.4.2 with Java 17.
+Project uses Spring Boot 4.0.2 with Java 17.
 
 ## Today's Notes
 [14:15] User: How do I configure health checks? | Assistant: Add healthcheck section...

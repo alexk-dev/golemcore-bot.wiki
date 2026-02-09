@@ -2,7 +2,7 @@
 
 > AI assistant framework with intelligent skill routing, multi-LLM support, and autonomous execution capabilities
 
-**GolemCore Bot** is an extensible AI assistant built with **Spring Boot 3.4.2** (Java 17). It processes messages through an ordered pipeline of specialized systems, supports multiple LLM providers, and offers powerful tool integrations including MCP protocol support.
+**GolemCore Bot** is an extensible AI assistant built with **Spring Boot 4.0.2** (Java 17). It processes messages through an ordered pipeline of specialized systems, supports multiple LLM providers, and offers powerful tool integrations including MCP protocol support.
 
 ---
 
@@ -50,7 +50,7 @@
 | Component | Technology | Version |
 |-----------|-----------|---------|
 | Language | Java | 17+ |
-| Framework | Spring Boot | 3.4.2 |
+| Framework | Spring Boot | 4.0.2 |
 | LLM Integration | LangChain4j | 1.0.0-beta1 |
 | Messaging | Telegram Bots | 8.2.0 |
 | Browser | Playwright | 1.49.0 |
