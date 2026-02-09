@@ -24,5 +24,4 @@
 - [[FAQ]]
 
 **Development**
-- [[Coding Guide]]
 - [[Contributing]]

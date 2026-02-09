@@ -215,7 +215,7 @@ BOT_AGENT_MAX_ITERATIONS=10
 2. Add config: `bot.tools.<name>.enabled`
 3. Add tests
 
-See [[Tools]] and [[Coding Guide]].
+See [[Tools]].
 
 ### How do I add a new LLM provider?
 

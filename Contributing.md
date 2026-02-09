@@ -43,7 +43,7 @@ git checkout -b feature/your-feature-name
 
 ### 2. Make Changes
 
-- Follow existing code style (see [[Coding Guide]])
+- Follow existing code style (see `CLAUDE.md`)
 - Add tests for new features
 - Keep commits focused and atomic
 
@@ -97,7 +97,7 @@ git push origin feature/your-feature-name
 - **No wildcard imports**
 - **Parametrized logging** only
 
-See [[Coding Guide]] for the full reference.
+See `CLAUDE.md` for the full reference.
 
 ### Design Principles
 

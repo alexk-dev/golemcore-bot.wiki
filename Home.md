@@ -38,7 +38,6 @@
 - [[Security]] -- Security layers and hardening
 
 ### Development
-- [[Coding Guide]] -- Code style, conventions, commit messages
 - [[Contributing]] -- Development workflow, PR process
 - [[Commands]] -- Slash commands reference
 - [[FAQ]] -- Common questions and troubleshooting
@@ -51,7 +50,7 @@
 |-----------|-----------|---------|
 | Language | Java | 17+ |
 | Framework | Spring Boot | 4.0.2 |
-| LLM Integration | LangChain4j | 1.0.0-beta1 |
+| LLM Integration | LangChain4j | 1.11.0 |
 | Messaging | Telegram Bots | 8.2.0 |
 | Browser | Playwright | 1.49.0 |
 | HTTP Client | Feign + OkHttp | 13.5 + 4.12 |
