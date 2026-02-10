@@ -20,21 +20,21 @@ Comprehensive guide to configuring GolemCore Bot.
 The bot selects models based on task complexity:
 
 ```bash
-# Fast tier (greetings, simple Q&A)
-BOT_ROUTER_FAST_MODEL=openai/gpt-5.1
-BOT_ROUTER_FAST_MODEL_REASONING=low
-
-# Default tier (general questions)
+# Balanced tier (greetings, general questions, summarization — default/fallback)
 BOT_ROUTER_DEFAULT_MODEL=openai/gpt-5.1
 BOT_ROUTER_DEFAULT_MODEL_REASONING=medium
 
-# Smart tier (complex analysis)
+# Smart tier (complex analysis, architecture decisions)
 BOT_ROUTER_SMART_MODEL=openai/gpt-5.1
 BOT_ROUTER_SMART_MODEL_REASONING=high
 
-# Coding tier (code generation)
+# Coding tier (code generation, debugging, refactoring)
 BOT_ROUTER_CODING_MODEL=openai/gpt-5.2
 BOT_ROUTER_CODING_MODEL_REASONING=medium
+
+# Deep tier (PhD-level reasoning: proofs, scientific analysis, deep calculations)
+BOT_ROUTER_DEEP_MODEL=openai/gpt-5.2
+BOT_ROUTER_DEEP_MODEL_REASONING=xhigh
 ```
 
 ### Dynamic Tier Escalation
@@ -52,9 +52,10 @@ Mix different LLM providers across tiers:
 ```bash
 OPENAI_API_KEY=sk-proj-...
 ANTHROPIC_API_KEY=sk-ant-...
-BOT_ROUTER_FAST_MODEL=openai/gpt-5.1
+BOT_ROUTER_DEFAULT_MODEL=openai/gpt-5.1
 BOT_ROUTER_SMART_MODEL=anthropic/claude-opus-4-6
 BOT_ROUTER_CODING_MODEL=openai/gpt-5.2
+BOT_ROUTER_DEEP_MODEL=openai/gpt-5.2
 ```
 
 ### Custom Endpoints
@@ -255,6 +256,49 @@ BOT_VOICE_TELEGRAM_TRANSCRIBE_INCOMING=true
 
 ---
 
+## Email (IMAP + SMTP)
+
+Read and send email via IMAP/SMTP. Credentials are hidden from the LLM (single-account design).
+
+### IMAP (Reading)
+
+```bash
+IMAP_TOOL_ENABLED=true
+MAIL_IMAP_HOST=imap.example.com
+MAIL_IMAP_PORT=993
+MAIL_IMAP_USERNAME=user@example.com
+MAIL_IMAP_PASSWORD=app-password
+MAIL_IMAP_SECURITY=ssl              # ssl | starttls | none
+MAIL_IMAP_SSL_TRUST=                # "" = strict, "*" = trust all, "host1 host2" = specific
+MAIL_IMAP_CONNECT_TIMEOUT=10000     # ms
+MAIL_IMAP_READ_TIMEOUT=30000        # ms
+MAIL_IMAP_MAX_BODY_LENGTH=50000     # chars
+MAIL_IMAP_DEFAULT_MESSAGE_LIMIT=20
+```
+
+### SMTP (Sending)
+
+```bash
+SMTP_TOOL_ENABLED=true
+MAIL_SMTP_HOST=smtp.example.com
+MAIL_SMTP_PORT=587
+MAIL_SMTP_USERNAME=user@example.com
+MAIL_SMTP_PASSWORD=app-password
+MAIL_SMTP_SECURITY=starttls         # ssl | starttls | none
+MAIL_SMTP_SSL_TRUST=                # "" = strict, "*" = trust all, "host1 host2" = specific
+MAIL_SMTP_CONNECT_TIMEOUT=10000     # ms
+MAIL_SMTP_READ_TIMEOUT=30000        # ms
+```
+
+### SSL Trust
+
+The `ssl-trust` property maps directly to Jakarta Mail's `ssl.trust` setting:
+- `""` (default) -- strict certificate verification
+- `"*"` -- trust all certificates (useful for mail bridges with self-signed certs)
+- `"localhost"` or `"host1 host2"` -- trust only specific hosts (space-separated)
+
+---
+
 ## Streaming
 
 ```bash
@@ -347,7 +391,7 @@ Edit `models.json` in working directory to add custom models:
 
 Then reference in config:
 ```bash
-BOT_ROUTER_FAST_MODEL=custom/my-model
+BOT_ROUTER_DEFAULT_MODEL=custom/my-model
 ```
 
 See [[Model Routing]] for the full models.json reference.

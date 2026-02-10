@@ -10,7 +10,7 @@ All tools implement `ToolComponent` with `getDefinition()` (JSON Schema), `execu
 
 ---
 
-## Built-in Tools (10)
+## Built-in Tools (12)
 
 | Tool | Operations | Requires | Sandbox |
 |------|------------|----------|---------|
@@ -21,6 +21,8 @@ All tools implement `ToolComponent` with `getDefinition()` (JSON Schema), `execu
 | **GoalManagement** | create_goal, list_goals, plan_tasks, update_task_status, write_diary, complete_goal | -- | -- |
 | **Browser** | browse (text, html, screenshot modes) | Playwright | -- |
 | **BraveSearch** | search | `BRAVE_SEARCH_API_KEY` | -- |
+| **IMAP** | list_folders, list_messages, read_message, search_messages | Mail credentials | -- |
+| **SMTP** | send_email, reply_email | Mail credentials | -- |
 | **Weather** | get_weather | -- | -- |
 | **DateTime** | current_time, convert_timezone, date_math | -- | -- |
 | **VoiceResponse** | send_voice | `ELEVENLABS_API_KEY` | -- |
@@ -159,6 +161,65 @@ ELEVENLABS_API_KEY=your-key
 ```
 
 This is the secondary voice response mechanism. The primary mechanism is the voice prefix -- the LLM starts a response with a special prefix, which is auto-detected by `ResponseRoutingSystem`, stripped, and synthesized via TTS.
+
+---
+
+## IMAP Tool
+
+Read email via IMAP with SSL, STARTTLS, or plaintext connections.
+
+**Operations:**
+- `list_folders` -- List all IMAP folders with message counts
+- `list_messages` -- List messages newest-first with UID, from, subject, date, flags (paginated)
+- `read_message` -- Full message: headers + body (plain text preferred, HTML stripped) + attachment metadata
+- `search_messages` -- Search by sender, subject, date range, unread flag
+
+**Features:**
+- UIDs (persistent across sessions) for message references
+- MIME multipart parsing: prefers text/plain, falls back to HTML via `HtmlSanitizer`
+- Attachments: metadata only (filename, content-type, size) -- never downloads content
+- Body truncation at 50K chars (configurable)
+- Credential safety: username/password replaced with `***` in error messages
+
+**Enable:**
+```bash
+IMAP_TOOL_ENABLED=true
+MAIL_IMAP_HOST=imap.example.com
+MAIL_IMAP_PORT=993
+MAIL_IMAP_USERNAME=user@example.com
+MAIL_IMAP_PASSWORD=secret
+MAIL_IMAP_SECURITY=ssl          # ssl | starttls | none
+MAIL_IMAP_SSL_TRUST=            # "" = strict, "*" = trust all, "hostname" = specific
+```
+
+---
+
+## SMTP Tool
+
+Send email via SMTP. The From address is always the configured account -- the LLM cannot spoof the sender.
+
+**Operations:**
+- `send_email` -- Send a new email (to, subject, body, optional cc/bcc, optional html flag)
+- `reply_email` -- Reply with proper `In-Reply-To`/`References` headers for threading
+
+**Features:**
+- Comma-separated recipients with email validation
+- Auto-prepends `Re:` to reply subjects if missing
+- HTML or plain text content
+- Credential safety: username/password replaced with `***` in error messages
+
+**Enable:**
+```bash
+SMTP_TOOL_ENABLED=true
+MAIL_SMTP_HOST=smtp.example.com
+MAIL_SMTP_PORT=587
+MAIL_SMTP_USERNAME=user@example.com
+MAIL_SMTP_PASSWORD=secret
+MAIL_SMTP_SECURITY=starttls     # ssl | starttls | none
+MAIL_SMTP_SSL_TRUST=            # "" = strict, "*" = trust all, "hostname" = specific
+```
+
+**SSL Trust:** Both IMAP and SMTP support a configurable `ssl-trust` property that maps directly to Jakarta Mail's `ssl.trust`. Use `"*"` for mail bridges with self-signed certificates, or specify trusted hostnames (space-separated).
 
 ---
 

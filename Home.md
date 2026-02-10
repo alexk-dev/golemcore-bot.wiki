@@ -11,7 +11,7 @@
 | Category | Highlights |
 |----------|-----------|
 | **Intelligent Processing** | Hybrid skill routing (semantic + LLM), dynamic model tier selection, context overflow protection, fragmented input detection |
-| **Tools** | 10 built-in tools, MCP protocol support, sandboxed execution, tool confirmation workflow |
+| **Tools** | 12 built-in tools (incl. IMAP/SMTP email), MCP protocol support, sandboxed execution, tool confirmation workflow |
 | **Advanced Capabilities** | Auto mode (autonomous goals), skill pipelines, RAG integration, LLM-powered compaction, modular system prompt |
 | **Multi-LLM & Channels** | OpenAI, Anthropic, Google, custom endpoints; Telegram channel with voice support |
 | **Security** | 5 security layers, rate limiting, user allowlists, tool confirmation |
@@ -38,6 +38,7 @@
 - [[Security]] -- Security layers and hardening
 
 ### Development
+- [[Coding Guide]] -- Code style, conventions, commit messages
 - [[Contributing]] -- Development workflow, PR process
 - [[Commands]] -- Slash commands reference
 - [[FAQ]] -- Common questions and troubleshooting
@@ -50,7 +51,7 @@
 |-----------|-----------|---------|
 | Language | Java | 17+ |
 | Framework | Spring Boot | 4.0.2 |
-| LLM Integration | LangChain4j | 1.11.0 |
+| LLM Integration | LangChain4j | 1.0.0-beta1 |
 | Messaging | Telegram Bots | 8.2.0 |
 | Browser | Playwright | 1.49.0 |
 | HTTP Client | Feign + OkHttp | 13.5 + 4.12 |
@@ -78,9 +79,11 @@
 | `RAG_ENABLED` | `false` | LightRAG long-term memory |
 | `AUTO_MODE_ENABLED` | `false` | Autonomous goal execution |
 | `MCP_ENABLED` | `true` | Model Context Protocol client |
+| `IMAP_TOOL_ENABLED` | `false` | IMAP email reading |
+| `SMTP_TOOL_ENABLED` | `false` | SMTP email sending |
 | `VOICE_ENABLED` | `false` | Voice processing (ElevenLabs STT/TTS) |
 
-See [[Configuration]] for the complete list of 80+ environment variables.
+See [[Configuration]] for the complete list of 90+ environment variables.
 
 ---
 
