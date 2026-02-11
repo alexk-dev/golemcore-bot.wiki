@@ -12,7 +12,7 @@
 |----------|-----------|
 | **Intelligent Processing** | Hybrid skill routing (semantic + LLM), dynamic model tier selection, context overflow protection, fragmented input detection |
 | **Tools** | 12 built-in tools (incl. IMAP/SMTP email), MCP protocol support, sandboxed execution, tool confirmation workflow |
-| **Advanced Capabilities** | Auto mode (autonomous goals), skill pipelines, RAG integration, LLM-powered compaction, modular system prompt |
+| **Advanced Capabilities** | Plan mode (review-before-execute), auto mode (autonomous goals), skill pipelines, RAG integration, LLM-powered compaction, modular system prompt |
 | **Multi-LLM & Channels** | OpenAI, Anthropic, Google, custom endpoints; Telegram channel with voice support |
 | **Security** | 5 security layers, rate limiting, user allowlists, tool confirmation |
 
@@ -32,6 +32,7 @@
 - [[Tools]] -- Built-in tools and MCP integrations
 
 ### Features
+- [[Plan Mode]] -- Review-before-execute workflow
 - [[Auto Mode]] -- Autonomous goal-driven execution
 - [[Memory System]] -- Sessions, daily notes, long-term memory
 - [[RAG Integration]] -- LightRAG for semantic memory
@@ -77,6 +78,7 @@
 | `TELEGRAM_ENABLED` | `false` | Enable Telegram integration |
 | `SKILL_MATCHER_ENABLED` | `false` | Hybrid skill routing |
 | `RAG_ENABLED` | `false` | LightRAG long-term memory |
+| `PLAN_MODE_ENABLED` | `false` | Plan mode (review-before-execute) |
 | `AUTO_MODE_ENABLED` | `false` | Autonomous goal execution |
 | `MCP_ENABLED` | `true` | Model Context Protocol client |
 | `IMAP_TOOL_ENABLED` | `false` | IMAP email reading |

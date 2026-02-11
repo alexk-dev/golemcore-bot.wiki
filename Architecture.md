@@ -47,6 +47,7 @@ me.golemcore.bot
 |   +-- outbound/
 |       +-- browser/        PlaywrightAdapter
 |       +-- confirmation/   TelegramConfirmationAdapter
+|       +-- plan/           TelegramPlanApprovalAdapter
 |       +-- embedding/      Langchain4jEmbeddingAdapter
 |       +-- llm/            Langchain4jAdapter, CustomLlmAdapter, NoOpLlmAdapter, LlmAdapterFactory
 |       +-- mcp/            McpClient, McpClientManager, McpToolAdapter
@@ -57,7 +58,7 @@ me.golemcore.bot
 |   +-- component/          SkillComponent, ToolComponent, MemoryComponent, LlmComponent, etc.
 |   +-- loop/               AgentLoop, AgentLoopConfig, AgentContextHolder
 |   +-- model/              AgentContext, AgentSession, Message, Skill, ToolDefinition, etc.
-|   +-- service/            SessionService, SkillService, MemoryService, CompactionService, VoiceResponseHandler, etc.
+|   +-- service/            SessionService, SkillService, MemoryService, CompactionService, PlanService, PlanExecutionService, VoiceResponseHandler, etc.
 |   +-- system/             Systems (ordered pipeline)
 +-- infrastructure/
 |   +-- config/             BotProperties, AutoConfiguration, ModelConfigService
@@ -87,10 +88,12 @@ The core message processing is an **ordered pipeline of specialized systems**. E
 | 20 | `ContextBuildingSystem` | Assembles system prompt from memory, active skill, available tools; starts MCP servers |
 | 25 | `DynamicTierSystem` | Detects coding activity and upgrades model tier mid-conversation |
 | 30 | `LlmExecutionSystem` | Selects model by tier, calls LLM, tracks usage, handles context overflow |
+| 35 | `PlanInterceptSystem` | Plan mode: intercepts tool calls into plan steps, inserts synthetic results |
 | 40 | `ToolExecutionSystem` | Executes tool calls from LLM, adds results to history, handles attachments |
 | 50 | `MemoryPersistSystem` | Persists conversation to daily notes |
 | 55 | `RagIndexingSystem` | Indexes conversation in LightRAG (fire-and-forget) |
 | 55 | `SkillPipelineSystem` | Auto-transitions to next skill if pipeline defined |
+| 58 | `PlanFinalizationSystem` | Plan mode: detects plan completion, publishes approval event |
 | 60 | `ResponseRoutingSystem` | Sends final response and attachments back to channel |
 
 The loop iterates (max 20) while the LLM requests tool calls.

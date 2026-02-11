@@ -123,6 +123,18 @@ TOOLS_WORKSPACE=~/.golemcore/sandbox
 
 ---
 
+## Plan Mode (Review Before Execute)
+
+For multi-step operations, Plan Mode intercepts all LLM tool calls into a structured plan for user review. The user sees every proposed step and approves or cancels via Telegram inline buttons before any tool call is executed. This provides an additional safety layer beyond per-tool confirmation.
+
+```bash
+PLAN_MODE_ENABLED=true
+```
+
+See [[Plan Mode]] for details.
+
+---
+
 ## Tool Confirmation
 
 Destructive operations require user approval before execution.

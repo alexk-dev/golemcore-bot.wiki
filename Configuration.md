@@ -219,6 +219,24 @@ BOT_RAG_INDEX_MIN_LENGTH=50
 
 ---
 
+## Plan Mode
+
+Review-before-execute workflow. LLM tool calls are intercepted into a structured plan for user approval.
+
+```bash
+PLAN_MODE_ENABLED=true
+BOT_PLAN_MAX_PLANS=5                       # Max concurrent active plans
+BOT_PLAN_MAX_STEPS=50                      # Max steps per plan
+BOT_PLAN_STOP_ON_FAILURE=true              # Stop execution on step failure
+BOT_PLAN_DEFAULT_MODEL_TIER=smart          # Default model tier for plans
+```
+
+**Usage:** `/plan on smart` → send request → LLM proposes tool calls (intercepted) → approve via Telegram buttons → plan executes.
+
+See [[Plan Mode]] for details.
+
+---
+
 ## Auto Mode
 
 > **Deep dive:** See [[Auto Mode]] for the tick cycle, goal/task lifecycle, and diary.

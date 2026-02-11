@@ -14,6 +14,7 @@
 - [[Tools]]
 
 **Features**
+- [[Plan Mode]]
 - [[Auto Mode]]
 - [[Memory System]]
 - [[RAG Integration]]
@@ -24,4 +25,5 @@
 - [[FAQ]]
 
 **Development**
+- [[Coding Guide]]
 - [[Contributing]]

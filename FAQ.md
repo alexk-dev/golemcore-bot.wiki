@@ -21,10 +21,11 @@ An AI assistant framework with intelligent skill routing, multi-LLM support, and
 
 1. **Hybrid Skill Routing** -- 2-stage semantic + LLM classifier
 2. **Dynamic Model Tier Selection** -- Automatic escalation based on task
-3. **MCP Protocol Support** -- Connect stdio-based tool servers
-4. **Auto Mode** -- Autonomous goal-driven execution
-5. **Context Overflow Protection** -- Smart truncation for 50K+ token conversations
-6. **Production-ready** -- Security layers, rate limiting, monitoring
+3. **Plan Mode** -- Review-before-execute workflow with Telegram approval UI
+4. **MCP Protocol Support** -- Connect stdio-based tool servers
+5. **Auto Mode** -- Autonomous goal-driven execution
+6. **Context Overflow Protection** -- Smart truncation for 50K+ token conversations
+7. **Production-ready** -- Security layers, rate limiting, monitoring
 
 ---
 
@@ -74,6 +75,10 @@ BOT_ROUTER_SMART_MODEL=anthropic/claude-opus-4-6
 ### What is "skill routing"?
 
 Matches user messages to specialized skills (prompt + tools). 3 stages: fragment detection, semantic search, LLM classifier. See [[Model Routing]].
+
+### What is "plan mode"?
+
+Review-before-execute workflow. LLM proposes tool calls, they're intercepted into a structured plan, user reviews and approves via Telegram inline buttons, then the plan executes step-by-step. Useful for controlling destructive multi-step operations. See [[Plan Mode]].
 
 ### What is "auto mode"?
 
@@ -215,7 +220,7 @@ BOT_AGENT_MAX_ITERATIONS=10
 2. Add config: `bot.tools.<name>.enabled`
 3. Add tests
 
-See [[Tools]].
+See [[Tools]] and [[Coding Guide]].
 
 ### How do I add a new LLM provider?
 

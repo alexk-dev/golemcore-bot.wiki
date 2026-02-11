@@ -56,6 +56,46 @@ Available when `AUTO_MODE_ENABLED=true`:
 
 ---
 
+## Plan Mode Commands
+
+Available when `PLAN_MODE_ENABLED=true`:
+
+| Command | Description |
+|---------|-------------|
+| `/plan` | Show current plan mode status (ON/OFF) |
+| `/plan on [tier]` | Enable plan mode, optional model tier override (smart/coding/deep) |
+| `/plan off` | Disable plan mode, finalize if steps collected |
+| `/plan approve [id]` | Approve the most recent READY plan (or by ID) |
+| `/plan cancel [id]` | Cancel a plan |
+| `/plan resume [id]` | Resume a PARTIALLY_COMPLETED plan from failed step |
+| `/plan status [id]` | Show detailed plan with step list and statuses |
+| `/plans` | List all plans with status and step counts |
+
+### Plan Lifecycle
+
+```
+/plan on smart     →  Plan mode active (COLLECTING)
+User sends request →  LLM proposes tool calls → intercepted as plan steps
+LLM stops          →  Plan finalized (READY)
+                   →  Telegram inline buttons: [Approve] [Cancel]
+Approve            →  Plan executes (EXECUTING → COMPLETED)
+                       or (EXECUTING → PARTIALLY_COMPLETED) on failure
+/plan resume       →  Resume from first failed step
+```
+
+### Status Icons
+
+| Icon | Plan Status |
+|------|------------|
+| `📋` | COLLECTING |
+| `✅` | READY |
+| `▶️` | EXECUTING |
+| `✔️` | COMPLETED |
+| `⚠️` | PARTIALLY_COMPLETED |
+| `❌` | CANCELLED |
+
+---
+
 ## Command Routing
 
 Commands are handled by `CommandRouter` implementing `CommandPort`. In Telegram, `TelegramAdapter` routes commands before the AgentLoop via `commandRouter.hasCommand()`.
