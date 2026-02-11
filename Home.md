@@ -10,7 +10,7 @@
 
 | Category | Highlights |
 |----------|-----------|
-| **Intelligent Processing** | Hybrid skill routing (semantic + LLM), dynamic model tier selection, context overflow protection, fragmented input detection |
+| **Intelligent Processing** | Manual tier management (/tier command + set_tier tool + skill model_tier), dynamic model tier escalation, context overflow protection |
 | **Tools** | 12 built-in tools (incl. IMAP/SMTP email), MCP protocol support, sandboxed execution, tool confirmation workflow |
 | **Advanced Capabilities** | Plan mode (review-before-execute), auto mode (autonomous goals), skill pipelines, RAG integration, LLM-powered compaction, modular system prompt |
 | **Multi-LLM & Channels** | OpenAI, Anthropic, Google, custom endpoints; Telegram channel with voice support |
@@ -76,7 +76,6 @@
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `TELEGRAM_ENABLED` | `false` | Enable Telegram integration |
-| `SKILL_MATCHER_ENABLED` | `false` | Hybrid skill routing |
 | `RAG_ENABLED` | `false` | LightRAG long-term memory |
 | `PLAN_MODE_ENABLED` | `false` | Plan mode (review-before-execute) |
 | `AUTO_MODE_ENABLED` | `false` | Autonomous goal execution |

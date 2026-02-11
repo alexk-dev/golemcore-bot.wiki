@@ -19,7 +19,7 @@ An AI assistant framework with intelligent skill routing, multi-LLM support, and
 
 ### What makes it different?
 
-1. **Hybrid Skill Routing** -- 2-stage semantic + LLM classifier
+1. **Manual Tier Management** -- `/tier` command, `set_tier` tool, skill `model_tier` override
 2. **Dynamic Model Tier Selection** -- Automatic escalation based on task
 3. **Plan Mode** -- Review-before-execute workflow with Telegram approval UI
 4. **MCP Protocol Support** -- Connect stdio-based tool servers
@@ -72,9 +72,15 @@ BOT_ROUTER_SMART_MODEL=anthropic/claude-opus-4-6
 
 ## Features
 
-### What is "skill routing"?
+### How does model tier selection work?
 
-Matches user messages to specialized skills (prompt + tools). 3 stages: fragment detection, semantic search, LLM classifier. See [[Model Routing]].
+The bot has 4 model tiers (balanced, smart, coding, deep) with different models and reasoning levels. Tier is set via:
+1. `/tier <tier> [force]` -- user command
+2. `set_tier` -- LLM-initiated tool call
+3. Skill `model_tier` -- active skill preference
+4. `DynamicTierSystem` -- automatic upgrade to coding on code activity
+
+Priority: force+user > skill model_tier > user preference > balanced. See [[Model Routing]].
 
 ### What is "plan mode"?
 
@@ -90,7 +96,7 @@ Model Context Protocol -- connects AI to external tools via stdio (GitHub, Slack
 
 ### Does it support voice?
 
-**Yes** (experimental): Whisper for STT, ElevenLabs for TTS. Requires FFmpeg.
+**Yes** (experimental): ElevenLabs for both STT (Scribe) and TTS. No FFmpeg needed.
 
 ### Can it browse the web?
 
@@ -196,15 +202,14 @@ TELEGRAM_ALLOWED_USERS=123456789
 
 ### Typical response times
 
-- **Fast tier:** 500ms - 1s
-- **Default tier:** 1s - 3s
+- **Balanced tier:** 1s - 3s
+- **Deep tier:** 5s - 15s
 - **Coding tier:** 3s - 10s
 - **With tools:** +1-5s per tool call
 
 ### Can I disable features for speed?
 
 ```bash
-SKILL_MATCHER_ENABLED=false
 RAG_ENABLED=false
 MCP_ENABLED=false
 BOT_AGENT_MAX_ITERATIONS=10

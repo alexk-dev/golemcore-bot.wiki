@@ -18,20 +18,20 @@ GolemCore Bot uses **Hexagonal Architecture** (Ports & Adapters) combined with a
                   v
   +---------------------------------------------+
   |         Agent Processing Loop               |
-  |  +----------+  +----------+  +------------+ |
-  |  |  Skill   |  | Context  |  |   Tool     | |
-  |  | Routing  |  | Building |  | Execution  | |
-  |  +----------+  +----------+  +------------+ |
+  |  +----------+  +------------+               |
+  |  | Context  |  |   Tool     |               |
+  |  | Building |  | Execution  |               |
+  |  +----------+  +------------+               |
   +---------------------------------------------+
-          |                |               |
-+---------+----------------+---------------+---+
-|         v                v               v   |
-|  +-------------+ +-----------+ +-----------+ |
-|  |     LLM     | |  Storage  | | Embedding | |
-|  | (Langchain4j)| |  (Local)  | | (OpenAI)  | |
-|  +-------------+ +-----------+ +-----------+ |
-|                  Service Layer                |
-+----------------------------------------------+
+          |                |
++---------+----------------+----------------------+
+|         v                v                      |
+|  +-------------+ +-----------+                  |
+|  |     LLM     | |  Storage  |                  |
+|  | (Langchain4j)| |  (Local)  |                  |
+|  +-------------+ +-----------+                  |
+|                  Service Layer                   |
++-------------------------------------------------+
 ```
 
 ---
@@ -48,7 +48,6 @@ me.golemcore.bot
 |       +-- browser/        PlaywrightAdapter
 |       +-- confirmation/   TelegramConfirmationAdapter
 |       +-- plan/           TelegramPlanApprovalAdapter
-|       +-- embedding/      Langchain4jEmbeddingAdapter
 |       +-- llm/            Langchain4jAdapter, CustomLlmAdapter, NoOpLlmAdapter, LlmAdapterFactory
 |       +-- mcp/            McpClient, McpClientManager, McpToolAdapter
 |       +-- rag/            LightRagAdapter
@@ -67,10 +66,9 @@ me.golemcore.bot
 |   +-- i18n/               MessageService (en, ru)
 +-- port/
 |   +-- inbound/            ChannelPort, CommandPort
-|   +-- outbound/           LlmPort, StoragePort, EmbeddingPort, BrowserPort, VoicePort, McpPort, SessionPort, RagPort, ConfirmationPort
-+-- routing/                HybridSkillMatcher, LlmSkillClassifier, SkillEmbeddingStore
+|   +-- outbound/           LlmPort, StoragePort, BrowserPort, VoicePort, McpPort, SessionPort, RagPort, ConfirmationPort
 +-- security/               InjectionGuard, InputSanitizer, AllowlistValidator, ContentPolicy
-+-- tools/                  FileSystemTool, ShellTool, BrowserTool, SkillManagementTool, VoiceResponseTool, etc.
++-- tools/                  FileSystemTool, ShellTool, BrowserTool, SkillManagementTool, TierTool, VoiceResponseTool, etc.
 +-- usage/                  LlmUsageTracker
 ```
 
@@ -83,9 +81,8 @@ The core message processing is an **ordered pipeline of specialized systems**. E
 | Order | System | Purpose |
 |-------|--------|---------|
 | 10 | `InputSanitizationSystem` | Unicode normalization, input length check, injection detection |
-| 15 | `SkillRoutingSystem` | Fragmented input aggregation, semantic search, LLM classifier; sets activeSkill and modelTier |
 | 18 | `AutoCompactionSystem` | Context overflow prevention -- estimates tokens and compacts if needed |
-| 20 | `ContextBuildingSystem` | Assembles system prompt from memory, active skill, available tools; starts MCP servers |
+| 20 | `ContextBuildingSystem` | Assembles system prompt from memory, active skill, available tools, tier resolution; starts MCP servers |
 | 25 | `DynamicTierSystem` | Detects coding activity and upgrades model tier mid-conversation |
 | 30 | `LlmExecutionSystem` | Selects model by tier, calls LLM, tracks usage, handles context overflow |
 | 35 | `PlanInterceptSystem` | Plan mode: intercepts tool calls into plan steps, inserts synthetic results |
@@ -132,7 +129,6 @@ processMessage(Message)
 | `LlmPort` | LLM chat completions with function calling | `LlmAdapterFactory` (delegates to active adapter) |
 | `StoragePort` | Local filesystem operations (read, write, list, delete) | `LocalStorageAdapter` |
 | `SessionPort` | Session management (get, create, save) | `SessionService` |
-| `EmbeddingPort` | Text embeddings for semantic search | `Langchain4jEmbeddingAdapter` |
 | `McpPort` | MCP client lifecycle (start, stop, tool discovery) | `McpClientManager` |
 | `BrowserPort` | Headless browser operations | `PlaywrightAdapter` |
 | `RagPort` | LightRAG query and indexing | `LightRagAdapter` |
@@ -173,21 +169,24 @@ Domain services depend on `LlmPort`, not the factory directly.
 
 | Tier | Reasoning | Use Cases | Default Model |
 |------|-----------|-----------|---------------|
-| fast | low | Greetings, simple Q&A | gpt-5.1 |
-| default | medium | General questions | gpt-5.1 |
+| balanced | medium | Greetings, general questions, summarization | gpt-5.1 |
 | smart | high | Complex analysis | gpt-5.1 |
 | coding | medium | Code generation | gpt-5.2 |
+| deep | high/xhigh | PhD-level reasoning, proofs, scientific analysis | gpt-5.2 |
 
 See [[Model Routing]] for the full routing flow.
 
-### Hybrid Skill Routing (2-stage)
+### Manual Tier Management
 
-1. **Stage 0:** Fragmented input detection via `MessageContextAggregator`
-2. **Stage 1:** Semantic pre-filter via embeddings
-3. **Stage 2:** LLM classifier for final selection
-4. Skip classifier if semantic score > 0.95
+Tier is assigned declaratively, not via automatic routing:
+1. `/tier` command -- user sets preferred tier
+2. `set_tier` tool -- LLM changes tier programmatically
+3. Skill `model_tier` -- active skill declares preferred tier
+4. `DynamicTierSystem` -- automatic upgrade to coding tier on code activity
 
-See [[Model Routing]] and [[Skills]] for details.
+Priority: force+user > skill model_tier > user preference > balanced (default).
+
+See [[Model Routing]] for the full tier resolution flow.
 
 ### Function Calling
 
@@ -208,7 +207,7 @@ Execution context flowing through the pipeline:
 - `messages` -- Conversation history
 - `systemPrompt` -- Assembled system message
 - `activeSkill` -- Selected skill from routing
-- `modelTier` -- Recommended tier (fast/default/smart/coding)
+- `modelTier` -- Recommended tier (balanced/smart/coding/deep)
 - `availableTools` -- List of ToolDefinition objects
 - `toolResults` -- Map of tool call ID to ToolResult
 - `attributes` -- Transient context data (not persisted)

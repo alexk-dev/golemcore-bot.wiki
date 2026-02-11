@@ -19,6 +19,25 @@ Slash commands handled by `CommandRouter`.
 
 ---
 
+## Tier Commands
+
+| Command | Description |
+|---------|-------------|
+| `/tier` | Show current model tier and force status |
+| `/tier <tier>` | Set tier (balanced/smart/coding/deep), clears force |
+| `/tier <tier> force` | Lock tier (ignores skill overrides and dynamic upgrades) |
+
+### Examples
+
+```
+/tier                    → "Tier: balanced, Force: off"
+/tier coding             → switches to coding tier
+/tier smart force        → locks to smart tier
+/tier balanced           → clears force, sets balanced
+```
+
+---
+
 ## Auto Mode Commands
 
 Available when `AUTO_MODE_ENABLED=true`:

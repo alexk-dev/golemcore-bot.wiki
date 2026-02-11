@@ -21,8 +21,8 @@ The bot selects models based on task complexity:
 
 ```bash
 # Balanced tier (greetings, general questions, summarization — default/fallback)
-BOT_ROUTER_DEFAULT_MODEL=openai/gpt-5.1
-BOT_ROUTER_DEFAULT_MODEL_REASONING=medium
+BOT_ROUTER_BALANCED_MODEL=openai/gpt-5.1
+BOT_ROUTER_BALANCED_MODEL_REASONING=medium
 
 # Smart tier (complex analysis, architecture decisions)
 BOT_ROUTER_SMART_MODEL=openai/gpt-5.1
@@ -52,7 +52,7 @@ Mix different LLM providers across tiers:
 ```bash
 OPENAI_API_KEY=sk-proj-...
 ANTHROPIC_API_KEY=sk-ant-...
-BOT_ROUTER_DEFAULT_MODEL=openai/gpt-5.1
+BOT_ROUTER_BALANCED_MODEL=openai/gpt-5.1
 BOT_ROUTER_SMART_MODEL=anthropic/claude-opus-4-6
 BOT_ROUTER_CODING_MODEL=openai/gpt-5.2
 BOT_ROUTER_DEEP_MODEL=openai/gpt-5.2
@@ -70,25 +70,26 @@ Must be OpenAI-compatible API.
 
 ---
 
-## Skill Routing
+## Tier Management
 
-> **Deep dive:** See [[Model Routing]] for the 3-stage routing pipeline.
+> **Deep dive:** See [[Model Routing]] for tier priority, `/tier` command, and skill model_tier override.
+
+Tier is set manually via `/tier` command or by active skill's `model_tier` frontmatter:
 
 ```bash
-# Enable hybrid routing
-SKILL_MATCHER_ENABLED=true
+# Show current tier
+/tier
 
-# Semantic search
-BOT_ROUTER_SKILL_MATCHER_EMBEDDING_MODEL=text-embedding-3-small
-BOT_ROUTER_SKILL_MATCHER_SEMANTIC_SEARCH_TOP_K=5
-BOT_ROUTER_SKILL_MATCHER_SEMANTIC_SEARCH_MIN_SCORE=0.6
+# Set tier (clears force)
+/tier coding
 
-# LLM classifier
-BOT_ROUTER_SKILL_MATCHER_CLASSIFIER_MODEL=openai/gpt-5-mini
-BOT_ROUTER_SKILL_MATCHER_SKIP_CLASSIFIER_THRESHOLD=0.95
+# Lock tier (ignores skill overrides + dynamic upgrades)
+/tier smart force
+```
 
-# Cache
-BOT_ROUTER_SKILL_MATCHER_CACHE_TTL_MINUTES=60
+Dynamic tier escalation (automatic upgrade to coding on code activity):
+```bash
+BOT_ROUTER_DYNAMIC_TIER_ENABLED=true
 ```
 
 ---
@@ -382,7 +383,6 @@ LOGGING_LEVEL_ME_GOLEMCORE_BOT=INFO
 ### Testing
 
 ```bash
-SKILL_MATCHER_ENABLED=false
 RAG_ENABLED=false
 AUTO_MODE_ENABLED=false
 MCP_ENABLED=false
@@ -409,7 +409,7 @@ Edit `models.json` in working directory to add custom models:
 
 Then reference in config:
 ```bash
-BOT_ROUTER_DEFAULT_MODEL=custom/my-model
+BOT_ROUTER_BALANCED_MODEL=custom/my-model
 ```
 
 See [[Model Routing]] for the full models.json reference.

@@ -20,7 +20,7 @@ workspace/skills/
 +-- variables.json          # global variables
 ```
 
-When a user sends a message, the [[Model Routing|routing system]] automatically selects the best skill based on message content.
+When a skill is activated (via `skill_transition` tool or pipeline), its content becomes part of the system prompt sent to the LLM.
 
 ---
 
@@ -66,8 +66,11 @@ Instructions for the LLM when this skill is active...
 
 ```yaml
 name: my-skill              # Unique identifier
-description: Brief summary   # Used for routing and /skills list
+description: Brief summary   # Used for /skills list
+model_tier: coding           # Optional: preferred model tier (balanced/smart/coding/deep)
 ```
+
+The `model_tier` field sets the preferred model tier when this skill is active. It is overridden if the user has force enabled via `/tier <tier> force`. See [[Model Routing]].
 
 ### Requirements
 
@@ -232,17 +235,15 @@ A skill can have both `next_skill` (fallback) and `conditional_next_skills` (exp
 
 ---
 
-## Skill Routing
+## Skill Activation
 
-2-stage hybrid routing selects the best skill:
+Skills are activated through explicit mechanisms:
 
-**Stage 0:** Fragmented input detection -- aggregates split messages
-**Stage 1:** Semantic search -- embedding similarity
-**Stage 2:** LLM classifier -- accurate selection
+- **LLM-initiated transition:** The LLM calls the `skill_transition` tool to activate a skill
+- **Pipeline transitions:** `next_skill` (automatic) or `conditional_next_skills` (conditional)
+- **No active skill:** Bot runs with base system prompt and includes a summary of all available skills
 
-Classifier is skipped if semantic score > 0.95.
-
-See [[Model Routing]] for the full routing flow.
+There is no automatic skill routing. The main LLM sees skill summaries in the system prompt and decides when to transition.
 
 ---
 
@@ -322,10 +323,8 @@ Analyze code for bugs, security issues, performance, and style.
 BOT_SKILLS_ENABLED=true
 BOT_SKILLS_DIRECTORY=skills
 
-# Skill routing
-SKILL_MATCHER_ENABLED=false
-BOT_ROUTER_SKILL_MATCHER_CLASSIFIER_MODEL=openai/gpt-5-mini
-BOT_ROUTER_SKILL_MATCHER_SKIP_CLASSIFIER_THRESHOLD=0.95
+# Tier management
+BOT_TOOLS_TIER_ENABLED=true
 
 # Skill tools
 BOT_TOOLS_SKILL_MANAGEMENT_ENABLED=true

@@ -100,6 +100,7 @@ Send `/help` to your bot on Telegram to see available commands.
 | `/status` | Show session info + usage stats |
 | `/new` or `/reset` | Start new conversation |
 | `/compact [N]` | Compact conversation history, keep last N messages |
+| `/tier [tier] [force]` | Set model tier (balanced/smart/coding/deep) |
 | `/settings` | Change language (Telegram only) |
 
 See [[Commands]] for the full list including auto mode commands.
@@ -108,17 +109,17 @@ See [[Commands]] for the full list including auto mode commands.
 
 ## Enable Advanced Features
 
-### Skill Routing (Semantic + LLM)
+### Model Tier Management
 
-Enables intelligent model tier selection and skill matching. See [[Model Routing]] for the 3-stage routing pipeline.
+Control which model handles your requests. See [[Model Routing]] for tier priority and skill overrides.
 
 ```bash
-docker run -d \
-  -e OPENAI_API_KEY=sk-... \
-  -e SKILL_MATCHER_ENABLED=true \
-  -v golemcore-bot-data:/app/workspace \
-  golemcore-bot:latest
+# In chat:
+/tier coding             # Switch to coding-optimized model
+/tier smart force        # Lock to smart model (ignores skill overrides)
 ```
+
+Skills can also declare a preferred tier via `model_tier` in their YAML frontmatter.
 
 ### Web Search (Brave)
 
@@ -162,7 +163,6 @@ services:
       TELEGRAM_ENABLED: true
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
       TELEGRAM_ALLOWED_USERS: ${TELEGRAM_ALLOWED_USERS}
-      SKILL_MATCHER_ENABLED: true
       BRAVE_SEARCH_ENABLED: true
       BRAVE_SEARCH_API_KEY: ${BRAVE_SEARCH_API_KEY}
       AUTO_MODE_ENABLED: true
