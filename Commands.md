@@ -15,27 +15,52 @@ Slash commands handled by `CommandRouter`.
 | `/new` | Start new conversation (clears session messages, preserves memory) |
 | `/reset` | Alias for `/new` |
 | `/compact [N]` | Summarize old messages via LLM, keep last N (default: 10) |
-| `/stop` | Stop the current run (interrupt). Messages sent while the bot is running are queued and flushed into history on your next message. |
+| `/model` | Show current model configuration for all tiers |
+| `/model list` | List available models by provider |
+| `/model <tier> <model>` | Override model for a tier (e.g., `/model coding openai/gpt-5.2`) |
+| `/model <tier> reasoning <level>` | Set reasoning level for a tier |
+| `/model <tier> reset` | Remove model override for a tier |
+| `/tier` | Show current tier and force status |
+| `/tier <tier> [force]` | Set model tier (balanced/smart/coding/deep) |
 | `/settings` | Language selection (Telegram only, inline keyboards) |
 
 ---
 
-## Tier Commands
+## Model Selection Commands
 
-| Command | Description |
-|---------|-------------|
-| `/tier` | Show current model tier and force status |
-| `/tier <tier>` | Set tier (balanced/smart/coding/deep), clears force |
-| `/tier <tier> force` | Lock tier (ignores skill overrides and dynamic upgrades) |
+### `/tier` -- Model Tier
 
-### Examples
+Controls which complexity tier is active:
 
 ```
-/tier                    → "Tier: balanced, Force: off"
-/tier coding             → switches to coding tier
-/tier smart force        → locks to smart tier
-/tier balanced           → clears force, sets balanced
+/tier                    # Show current tier and force status
+/tier coding             # Set tier to coding (clears force)
+/tier smart force        # Lock tier to smart (ignores skill overrides + dynamic upgrades)
 ```
+
+Tiers: `balanced` (default), `smart`, `coding`, `deep`. Persists across conversations.
+
+### `/model` -- Per-User Model Override
+
+Override the default model for any tier:
+
+```
+/model                           # Show model+reasoning for all tiers
+/model list                      # List available models (filtered by allowed providers)
+/model <tier> <provider/model>   # Override model for a tier
+/model <tier> reasoning <level>  # Set reasoning level
+/model <tier> reset              # Remove override, revert to default
+```
+
+**Examples:**
+```
+/model coding openai/gpt-5.2                      # Set coding tier model
+/model coding reasoning high                        # Set reasoning level
+/model smart anthropic/claude-sonnet-4-20250514    # Use Claude for smart tier
+/model coding reset                                 # Revert to default
+```
+
+Overrides persist across conversations. Only models from allowed providers (`BOT_MODEL_SELECTION_ALLOWED_PROVIDERS`) are accepted.
 
 ---
 
