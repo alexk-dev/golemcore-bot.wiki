@@ -1,8 +1,12 @@
 # GolemCore Bot
 
-> AI assistant framework with intelligent skill routing, multi-LLM support, and autonomous execution capabilities
+> Autonomous agent framework (Java) built around **ToolLoop**, **typed turn outcomes**, and a transport-only routing layer.
 
-**GolemCore Bot** is an extensible AI assistant built with **Spring Boot 4.0.2** (Java 17). It processes messages through an ordered pipeline of specialized systems, supports multiple LLM providers, and offers powerful tool integrations including MCP protocol support.
+**GolemCore Bot** is an extensible AI assistant framework built with **Spring Boot 3.x** (Java 17). Messages are processed through an ordered pipeline of small systems. The core execution model is a **single-turn internal loop**:
+
+**LLM → tools → LLM → … → final**
+
+…owned by `ToolLoopSystem` (rather than being spread across multiple pipeline passes).
 
 ---
 
@@ -10,84 +14,51 @@
 
 | Category | Highlights |
 |----------|-----------|
-| **Intelligent Processing** | Manual tier management (/tier command + set_tier tool + skill model_tier), dynamic model tier escalation, context overflow protection |
-| **Tools** | 12 built-in tools (incl. IMAP/SMTP email), MCP protocol support, sandboxed execution, tool confirmation workflow |
-| **Advanced Capabilities** | Plan mode (review-before-execute), auto mode (autonomous goals), skill pipelines, RAG integration, LLM-powered compaction, modular system prompt |
-| **Multi-LLM & Channels** | OpenAI, Anthropic, Google, custom endpoints; Telegram channel with voice support |
-| **Security** | 5 security layers, rate limiting, user allowlists, tool confirmation |
+| **ToolLoop (single-turn autonomy)** | Multi-step internal loop with budgets + deadline; synthetic tool results on stop; request-time conversation views (masking/flattening/truncation) without mutating raw history |
+| **Clean transport contract** | `OutgoingResponse` is the **single source of truth** for what gets delivered; `ResponseRoutingSystem` is transport-only |
+| **Typed outcomes / reliability** | `TurnOutcome` + `FailureEvent` + `RoutingOutcome` make failures explicit; `FeedbackGuaranteeSystem` ensures the user gets a response even on upstream errors |
+| **Model routing** | Tier-based multi-LLM routing (balanced/smart/coding/deep) with request-time safeguards for provider/tool-call compatibility |
+| **Tools & MCP** | Built-in tools + MCP skill integrations; optional confirmation policies |
+| **Plan mode** | Review-before-execute: tool calls are intercepted into plan steps (tools are not executed while planning) |
+| **Auto mode** | Goal/task runner that triggers autonomous work on a schedule |
+| **Memory** | Local sessions + daily notes + optional RAG indexing |
 
 ---
 
 ## Quick Links
 
 ### Getting Started
-- [[Quick Start]] -- Get running in 5 minutes
-- [[Configuration]] -- All settings and environment variables
-- [[Deployment]] -- Docker, systemd, production setup
+- [[Quick Start]] — Get running quickly
+- [[Configuration]] — Settings and environment variables
+- [[Deployment]] — Docker / production setup
 
 ### Core Concepts
-- [[Architecture]] -- System design, pipeline, patterns
-- [[Model Routing]] -- Tier selection, dynamic upgrades, context overflow
-- [[Skills]] -- Create, configure, and orchestrate skills
-- [[Tools]] -- Built-in tools and MCP integrations
+- [[Architecture]] — Pipeline, responsibilities, invariants
+- [[Model Routing]] — Tiers and model selection
+- [[Tools]] — Built-in tools and MCP integrations
+- [[Skills]] — Skills, variables, and MCP config
 
 ### Features
-- [[Plan Mode]] -- Review-before-execute workflow
-- [[Auto Mode]] -- Autonomous goal-driven execution
-- [[Memory System]] -- Sessions, daily notes, long-term memory
-- [[RAG Integration]] -- LightRAG for semantic memory
-- [[Security]] -- Security layers and hardening
+- [[Plan Mode]]
+- [[Auto Mode]]
+- [[Memory System]]
+- [[RAG Integration]]
+- [[Security]]
 
 ### Development
-- [[Coding Guide]] -- Code style, conventions, commit messages
-- [[Contributing]] -- Development workflow, PR process
-- [[Commands]] -- Slash commands reference
-- [[FAQ]] -- Common questions and troubleshooting
+- [[Contributing]]
+- [[Commands]]
+- [[FAQ]]
 
 ---
 
-## Tech Stack
+## Configuration (quick reference)
 
-| Component | Technology | Version |
-|-----------|-----------|---------|
-| Language | Java | 17+ |
-| Framework | Spring Boot | 4.0.2 |
-| LLM Integration | LangChain4j | 1.0.0-beta1 |
-| Messaging | Telegram Bots | 8.2.0 |
-| Browser | Playwright | 1.49.0 |
-| HTTP Client | Feign + OkHttp | 13.5 + 4.12 |
-| Voice | ElevenLabs (STT + TTS) | API v1 |
-| Testing | JUnit 5 + Mockito | -- |
-| Code Quality | SpotBugs + PMD + JaCoCo | -- |
+The current configuration defaults are designed to allow **long-running autonomous work (≥ 1 hour) per turn** (subject to external service availability).
 
----
+Key knobs:
+- `bot.llm.request-timeout` — per-request LLM timeout (ISO-8601 duration)
+- `bot.turn.deadline` — per-turn wall-clock deadline (ISO-8601 duration)
+- `bot.turn.max-llm-calls` / `bot.turn.max-tool-executions` — per-turn budgets
 
-## Environment Variables (Quick Reference)
-
-### Required: LLM Provider (Choose At Least One)
-
-| Variable | Description |
-|----------|-------------|
-| `OPENAI_API_KEY` | OpenAI API key (GPT-5.x, o1, o3) |
-| `ANTHROPIC_API_KEY` | Anthropic API key (Claude Opus/Sonnet) |
-
-### Feature Toggles
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `TELEGRAM_ENABLED` | `false` | Enable Telegram integration |
-| `RAG_ENABLED` | `false` | LightRAG long-term memory |
-| `PLAN_MODE_ENABLED` | `false` | Plan mode (review-before-execute) |
-| `AUTO_MODE_ENABLED` | `false` | Autonomous goal execution |
-| `MCP_ENABLED` | `true` | Model Context Protocol client |
-| `IMAP_TOOL_ENABLED` | `false` | IMAP email reading |
-| `SMTP_TOOL_ENABLED` | `false` | SMTP email sending |
-| `VOICE_ENABLED` | `false` | Voice processing (ElevenLabs STT/TTS) |
-
-See [[Configuration]] for the complete list of 90+ environment variables.
-
----
-
-## License
-
-Apache License 2.0 -- commercial use allowed, patent protection for contributors. See [LICENSE](https://github.com/your-org/golemcore-bot/blob/main/LICENSE).
+See [[Configuration]] for the authoritative list.
