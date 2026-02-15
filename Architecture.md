@@ -2,41 +2,27 @@
 
 GolemCore Bot uses **Hexagonal Architecture** (Ports & Adapters) combined with an **ECS-inspired agent loop** for message processing.
 
+This page reflects the **ToolLoop/TurnOutcome/OutgoingResponse** refactor currently in the `feat/toolloop-refactor-full` branch (PR #51).
+
 ---
 
 ## High-Level Overview
 
 ```
-+---------------------------------------------------------+
-|                       Input Layer                        |
-|  +------------+  +--------------+                        |
-|  |  Telegram  |  | CommandRouter|                        |
-|  +-----+------+  +------+------+                        |
-+---------+----------------+-------------------------------+
-          |                |
-          +-------+--------+
-                  v
-  +---------------------------------------------+
-  |         Agent Processing Loop               |
-  |  +----------+  +------------+               |
-  |  | Context  |  |   Tool     |               |
-  |  | Building |  | Execution  |               |
-  |  +----------+  +------------+               |
-  +---------------------------------------------+
-          |                |
-+---------+----------------+----------------------+
-|         v                v                      |
-|  +-------------+ +-----------+                  |
-|  |     LLM     | |  Storage  |                  |
-|  | (Langchain4j)| |  (Local)  |                  |
-|  +-------------+ +-----------+                  |
-|                  Service Layer                   |
-+-------------------------------------------------+
+Inbound message (Telegram, etc.)
+   -> AgentLoop
+      -> ordered AgentSystem pipeline
+         -> ToolLoopExecutionSystem (LLM ↔ tools loop inside one pipeline pass)
+         -> OutgoingResponsePreparationSystem (prepare transport payload)
+         -> FeedbackGuaranteeSystem (ensure user-visible response)
+         -> TurnOutcomeFinalizationSystem (single canonical outcome)
+         -> ResponseRoutingSystem (transport only)
+      -> session persisted (in finally)
 ```
 
 ---
 
-## Package Structure
+## Package Structure (selected)
 
 ```
 me.golemcore.bot
@@ -45,219 +31,82 @@ me.golemcore.bot
 |   |   +-- command/        CommandRouter (slash commands)
 |   |   +-- telegram/       TelegramAdapter, TelegramConfig, TelegramVoiceHandler
 |   +-- outbound/
-|       +-- browser/        PlaywrightAdapter
-|       +-- confirmation/   TelegramConfirmationAdapter
-|       +-- plan/           TelegramPlanApprovalAdapter
-|       +-- llm/            Langchain4jAdapter, CustomLlmAdapter, NoOpLlmAdapter, LlmAdapterFactory
-|       +-- mcp/            McpClient, McpClientManager, McpToolAdapter
-|       +-- rag/            LightRagAdapter
+|       +-- llm/            Langchain4jAdapter, NoOpLlmAdapter, LlmAdapterFactory
 |       +-- storage/        LocalStorageAdapter
-|       +-- voice/          ElevenLabsAdapter (STT + TTS via ElevenLabs API)
+|       +-- rag/            LightRagAdapter
+|       +-- mcp/            McpClientManager, McpToolAdapter
+|       +-- browser/        PlaywrightAdapter
+|       +-- voice/          ElevenLabsAdapter
 +-- domain/
-|   +-- component/          SkillComponent, ToolComponent, MemoryComponent, LlmComponent, etc.
-|   +-- loop/               AgentLoop, AgentLoopConfig, AgentContextHolder
-|   +-- model/              AgentContext, AgentSession, Message, Skill, ToolDefinition, etc.
-|   +-- service/            SessionService, SkillService, MemoryService, CompactionService, PlanService, PlanExecutionService, VoiceResponseHandler, etc.
-|   +-- system/             Systems (ordered pipeline)
-+-- infrastructure/
-|   +-- config/             BotProperties, AutoConfiguration, ModelConfigService
-|   +-- event/              SpringEventBus
-|   +-- http/               FeignClientFactory, OkHttpConfig
-|   +-- i18n/               MessageService (en, ru)
+|   +-- loop/               AgentLoop, AgentContextHolder
+|   +-- model/              AgentContext, AgentSession, Message,
+|   |                       TurnOutcome, FailureEvent, RoutingOutcome,
+|   |                       OutgoingResponse
+|   +-- system/             Ordered pipeline systems
+|   |   +-- toolloop/       ToolLoopSystem + HistoryWriter + conversation view builder
+|   +-- service/            SessionService, PlanService, CompactionService, etc.
 +-- port/
 |   +-- inbound/            ChannelPort, CommandPort
-|   +-- outbound/           LlmPort, StoragePort, BrowserPort, VoicePort, McpPort, SessionPort, RagPort, ConfirmationPort
-+-- security/               InjectionGuard, InputSanitizer, AllowlistValidator, ContentPolicy
-+-- tools/                  FileSystemTool, ShellTool, BrowserTool, SkillManagementTool, TierTool, VoiceResponseTool, etc.
-+-- usage/                  LlmUsageTracker
+|   +-- outbound/           LlmPort, StoragePort, SessionPort, RagPort, McpPort, BrowserPort, VoicePort
 ```
 
 ---
 
-## Agent Loop Pipeline
+## Agent Loop Pipeline (conceptual)
 
-The core message processing is an **ordered pipeline of specialized systems**. Each system implements `AgentSystem` with `process(AgentContext)` and runs in order:
+The core message processing is an **ordered pipeline of specialized systems**.
 
 | Order | System | Purpose |
-|-------|--------|---------|
-| 10 | `InputSanitizationSystem` | Unicode normalization, input length check, injection detection |
-| 18 | `AutoCompactionSystem` | Context overflow prevention -- estimates tokens and compacts if needed |
-| 20 | `ContextBuildingSystem` | Assembles system prompt from memory, active skill, available tools, tier resolution; starts MCP servers |
-| 25 | `DynamicTierSystem` | Detects coding activity and upgrades model tier mid-conversation |
-| 30 | `LlmExecutionSystem` | Selects model by tier, calls LLM, tracks usage, handles context overflow |
-| 35 | `PlanInterceptSystem` | Plan mode: intercepts tool calls into plan steps, inserts synthetic results |
-| 40 | `ToolExecutionSystem` | Executes tool calls from LLM, adds results to history, handles attachments |
-| 50 | `MemoryPersistSystem` | Persists conversation to daily notes |
-| 55 | `RagIndexingSystem` | Indexes conversation in LightRAG (fire-and-forget) |
-| 55 | `SkillPipelineSystem` | Auto-transitions to next skill if pipeline defined |
-| 58 | `PlanFinalizationSystem` | Plan mode: detects plan completion, publishes approval event |
-| 60 | `ResponseRoutingSystem` | Sends final response and attachments back to channel |
+|------:|--------|---------|
+| 10 | `InputSanitizationSystem` | Normalize input + injection detection |
+| 18 | `AutoCompactionSystem` | Prevent context overflow |
+| 20 | `ContextBuildingSystem` | Assemble system prompt + tools + tier resolution |
+| 25 | `DynamicTierSystem` | Optional tier escalation |
+| 30 | `ToolLoopExecutionSystem` | Runs ToolLoop (LLM → tools → … → final) |
+| 55 | `OutgoingResponsePreparationSystem` | Prepares `OutgoingResponse` (transport SSOT) |
+| 59 | `FeedbackGuaranteeSystem` | Ensures some response is available |
+| 65 | `TurnOutcomeFinalizationSystem` | Finalizes canonical `TurnOutcome` |
+| 70 | `MemoryPersistSystem` | Persists conversation to daily notes |
+| 75 | `RagIndexingSystem` | Indexes conversation in RAG (fire-and-forget) |
+| 90 | `ResponseRoutingSystem` | Sends `OutgoingResponse` (transport-only) |
 
-The loop iterates (max 20) while the LLM requests tool calls.
+> Exact order values may vary slightly; the intended dependency order is as above.
 
-### AgentLoop Flow
+### Loop continuation
 
-```
-processMessage(Message)
-  +-- Check rate limit
-  +-- Get or create AgentSession
-  +-- Show typing indicator (async, every 4 seconds)
-  +-- Build AgentContext
-  +-- runLoop(context)
-       +-- For each iteration (0 to max):
-       |  +-- Execute all enabled systems in order
-       |  +-- Check if should continue (tools executed?)
-       |  +-- Clear iteration state
-       +-- Save session
-```
+The outer `AgentLoop` can run multiple pipeline iterations **only** when a system requests a continuation (e.g. skill transition). The **LLM tool-call iteration happens inside ToolLoopSystem** within a single pipeline pass.
 
 ---
 
-## Port Interfaces (Hexagonal Architecture)
+## Tool loop: single-turn internal loop
 
-### Inbound Ports
+**ToolLoopSystem** owns iterative execution within one pipeline pass:
 
-| Port | Purpose | Implementation |
-|------|---------|---------------|
-| `ChannelPort` | Bidirectional communication (send/receive messages, photos, documents, typing indicators) | `TelegramAdapter` |
-| `CommandPort` | Slash command handling | `CommandRouter` |
+1. Build request-time conversation view from raw history.
+2. Call LLM.
+3. If tool calls exist:
+   - execute tools (or intercept into plan mode)
+   - append tool results to raw history
+   - repeat.
+4. If no tool calls: append final assistant message and complete the turn.
 
-### Outbound Ports
+Stop conditions (deadline / budgets / denials) produce **synthetic tool results** so the conversation never has dangling tool calls without corresponding tool messages.
 
-| Port | Purpose | Implementation |
-|------|---------|---------------|
-| `LlmPort` | LLM chat completions with function calling | `LlmAdapterFactory` (delegates to active adapter) |
-| `StoragePort` | Local filesystem operations (read, write, list, delete) | `LocalStorageAdapter` |
-| `SessionPort` | Session management (get, create, save) | `SessionService` |
-| `McpPort` | MCP client lifecycle (start, stop, tool discovery) | `McpClientManager` |
-| `BrowserPort` | Headless browser operations | `PlaywrightAdapter` |
-| `RagPort` | LightRAG query and indexing | `LightRagAdapter` |
-| `ConfirmationPort` | Tool confirmation requests | `TelegramConfirmationAdapter` |
-| `VoicePort` | Speech-to-text and text-to-speech | `ElevenLabsAdapter` |
+### Request-time transformations
+
+- Raw history is preserved in `AgentSession.messages`.
+- Any masking/flattening/truncation is applied when building the LLM request view.
+- Model-switch “flattening” is performed in the view builder (non-destructive).
 
 ---
 
-## Key Design Patterns
+## Transport purity: OutgoingResponse as SSOT
 
-### All Beans Always Exist
-
-No `@ConditionalOnProperty` -- runtime checks via `isEnabled()`. This avoids `NoSuchBeanDefinitionException` and makes the dependency graph predictable.
-
-```java
-@Component
-public class BraveSearchTool implements ToolComponent {
-    @Override
-    public boolean isEnabled() {
-        return properties.getTools().getBraveSearch().isEnabled()
-                && properties.getTools().getBraveSearch().getApiKey() != null;
-    }
-}
-```
-
-### LLM Adapter Factory
-
-`LlmAdapterFactory` implements `LlmPort` and delegates to the active adapter based on `bot.llm.provider`:
-- `langchain4j` -- `Langchain4jAdapter` (OpenAI, Anthropic)
-- `custom` -- `CustomLlmAdapter` (OpenAI-compatible endpoints)
-- fallback -- `NoOpLlmAdapter`
-
-Domain services depend on `LlmPort`, not the factory directly.
-
-### Model Tiers
-
-4 tiers map task complexity to model capabilities:
-
-| Tier | Reasoning | Use Cases | Default Model |
-|------|-----------|-----------|---------------|
-| balanced | medium | Greetings, general questions, summarization | gpt-5.1 |
-| smart | high | Complex analysis | gpt-5.1 |
-| coding | medium | Code generation | gpt-5.2 |
-| deep | high/xhigh | PhD-level reasoning, proofs, scientific analysis | gpt-5.2 |
-
-See [[Model Routing]] for the full routing flow.
-
-### Manual Tier Management
-
-Tier is assigned declaratively, not via automatic routing:
-1. `/tier` command -- user sets preferred tier
-2. `set_tier` tool -- LLM changes tier programmatically
-3. Skill `model_tier` -- active skill declares preferred tier
-4. `DynamicTierSystem` -- automatic upgrade to coding tier on code activity
-
-Priority: force+user > skill model_tier > user preference > balanced (default).
-
-See [[Model Routing]] for the full tier resolution flow.
-
-### Function Calling
-
-`Langchain4jAdapter` converts `ToolDefinition` to langchain4j `ToolSpecification`. Tool calls from LLM are parsed, executed by `ToolExecutionSystem`, and results added to history as `role=tool` messages.
-
-### ThreadLocal for Context Access
-
-`AgentContextHolder` (ThreadLocal) allows tools to access current `AgentContext`. Tools must NOT use `CompletableFuture.supplyAsync()` as ThreadLocal is not propagated to ForkJoinPool.
+- `OutgoingResponse` is the **single source of truth** for what gets delivered to the channel (text + attachments).
+- `ResponseRoutingSystem` is **transport-only**: it should not infer or mutate domain state.
 
 ---
 
-## Key Domain Models
+## Persistence reliability
 
-### AgentContext
-
-Execution context flowing through the pipeline:
-- `session` -- AgentSession
-- `messages` -- Conversation history
-- `systemPrompt` -- Assembled system message
-- `activeSkill` -- Selected skill from routing
-- `modelTier` -- Recommended tier (balanced/smart/coding/deep)
-- `availableTools` -- List of ToolDefinition objects
-- `toolResults` -- Map of tool call ID to ToolResult
-- `attributes` -- Transient context data (not persisted)
-- `currentIteration` / `maxIterations` -- Loop control
-
-### Message
-
-Single conversation turn:
-- `role` -- "user", "assistant", "system", "tool"
-- `content` -- Message text
-- `toolCalls` -- List of ToolCall objects (from LLM)
-- `toolCallId` / `toolName` -- For tool result messages
-- `metadata` -- Custom attributes (auto.mode flag, etc.)
-
-### AgentSession
-
-Active conversation:
-- `id` -- Format: `{channelType}:{chatId}`
-- `messages` -- Full conversation history
-- `state` -- `ACTIVE`, `PAUSED`, `TERMINATED`
-
----
-
-## Storage
-
-**Local filesystem only** (no S3/cloud storage).
-
-| Directory | Content |
-|-----------|---------|
-| `sessions/` | Conversation history JSON |
-| `memory/` | Long-term memory + daily notes |
-| `skills/` | Skill definitions (SKILL.md files) |
-| `usage/` | LLM usage metrics (JSONL) |
-| `preferences/` | User settings |
-| `auto/` | Auto mode goals and diary |
-| `prompts/` | System prompt sections |
-
-Base path: `~/.golemcore/workspace` (configurable via `STORAGE_PATH`).
-
----
-
-## Architecture Rules
-
-### Port/Adapter Boundaries
-
-```
-domain/ --> port/         (allowed)
-domain/ --> adapter/      (PROHIBITED)
-adapter/ --> port/        (allowed)
-adapter/ --> domain/      (allowed for models and services)
-```
-
-Domain code depends only on port interfaces, never on adapter implementations.
+`AgentLoop.processMessage()` persists the session in a `finally` block to reduce the chance of losing the last inbound message on unexpected failures.
