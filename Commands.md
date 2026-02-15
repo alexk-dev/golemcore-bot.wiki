@@ -15,6 +15,7 @@ Slash commands handled by `CommandRouter`.
 | `/new` | Start new conversation (clears session messages, preserves memory) |
 | `/reset` | Alias for `/new` |
 | `/compact [N]` | Summarize old messages via LLM, keep last N (default: 10) |
+| `/stop` | Stop the current run (interrupt). Messages sent while the bot is running are queued and flushed into history on your next message. |
 | `/settings` | Language selection (Telegram only, inline keyboards) |
 
 ---
