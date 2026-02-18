@@ -2,64 +2,139 @@
 
 How the bot uses LightRAG for long-term semantic memory via knowledge graphs.
 
+> **See also:** [[Configuration]] for runtime config fields, [[Memory System]] for short-term memory (daily notes + MEMORY.md), [[Deployment]] for production setup.
+
 ---
 
 ## Overview
 
-RAG gives the bot **long-term semantic memory** that survives conversation resets. Conversations are indexed into a knowledge graph, and relevant context is retrieved before each LLM call.
+RAG (Retrieval-Augmented Generation) gives the bot **long-term semantic memory** that survives conversation resets. Conversations are indexed into a knowledge graph, and relevant context is retrieved before each LLM call.
 
-The bot uses [LightRAG](https://github.com/HKUDS/LightRAG) -- a graph-based RAG system that builds knowledge graphs and supports entity-centric, community-summary, and hybrid retrieval.
+The bot uses [LightRAG](https://github.com/HKUDS/LightRAG) -- a graph-based RAG system that builds a knowledge graph from indexed documents and supports entity-centric, community-summary, and hybrid retrieval modes.
 
 ```
-            INDEXING (write path)
-User + Assistant exchange
+                    INDEXING (write path)
+                    ---------------------
+User: "Deploy using Docker Compose with health checks"
+Assistant: "Here's a docker-compose.yml with healthcheck..."
         |
         v
-[RagIndexingSystem] (order=55)
+[RagIndexingSystem] (order=55, after MemoryPersistSystem)
         |
-        +-- Trivial? (greeting, short) --> skip
+        +-- Is exchange trivial? (greeting, short) -- Yes --> skip
         |
-        +-- Format document + POST /documents/text
+        +-- No: format document:
+        |     "Date: 2026-02-07 14:30
+        |      Skill: devops
+        |      User: Deploy using Docker Compose with health checks
+        |      Assistant: Here's a docker-compose.yml with healthcheck..."
+        |
+        +-- Fire-and-forget: POST /documents/text
+        |
         v
-[LightRAG Server] --> Knowledge graph
+[LightRAG Server]
+        |
+        +-- Chunk text -> extract entities -> build knowledge graph
+        +-- Store embeddings for vector similarity search
 
 
-            RETRIEVAL (read path)
-User message
+                    RETRIEVAL (read path)
+                    ---------------------
+User: "How did we configure health checks before?"
         |
         v
 [ContextBuildingSystem] (order=20)
         |
-        +-- POST /query {"query": "...", "mode": "hybrid"}
+        +-- POST /query {"query": "How did we configure health checks", "mode": "hybrid"}
+        |
         v
-System prompt: # Relevant Memory
+[LightRAG Server]
+        |
+        +-- Entity search + community summary search
+        +-- Returns: "Previously configured Docker health checks with..."
+        |
+        v
+System prompt includes:
+        # Relevant Memory
+        Previously configured Docker health checks with...
 ```
+
+---
+
+## Architecture
+
+### Components
+
+| Component | Package | Order | Purpose |
+|-----------|---------|-------|---------|
+| `RagPort` | `port.outbound` | -- | Interface: `query()`, `index()`, `isAvailable()` |
+| `LightRagAdapter` | `adapter.outbound.rag` | -- | HTTP client to LightRAG REST API via OkHttp |
+| `RagIndexingSystem` | `domain.system` | 55 | Indexes conversations after memory persistence |
+| `ContextBuildingSystem` | `domain.system` | 20 | Retrieves RAG context before LLM call |
+
+### RagPort Interface
+
+```java
+public interface RagPort {
+    CompletableFuture<String> query(String query, String mode);
+    CompletableFuture<Void> index(String content);
+    boolean isAvailable();
+}
+```
+
+All methods are non-blocking. `query()` returns an empty string if RAG is unavailable. `index()` is fire-and-forget. The interface is designed for graceful degradation -- the bot works normally without RAG.
+
+> **Source:** `RagPort.java`
 
 ---
 
 ## Indexing (Write Path)
 
-`RagIndexingSystem` (order=55) runs after `MemoryPersistSystem` (order=50).
+`RagIndexingSystem` (order=55) runs **after** `MemoryPersistSystem` (order=50) and **before** `ResponseRoutingSystem` (order=60).
 
 ### What Gets Indexed
 
-Each exchange formatted as:
+Each conversation exchange (user message + assistant response) is formatted as a document:
+
 ```
 Date: 2026-02-07 14:30
 Skill: coding-assistant
 User: Write a Python function for CSV parsing
-Assistant: Here's a function with error handling...
+Assistant: Here's a function that handles CSV files with proper error handling...
 ```
+
+The `Skill:` line is included only when an active skill was selected by the routing system.
 
 ### What Gets Filtered
 
-- **Greetings:** hi, hello, bye, thanks, etc. (en + ru)
-- **Short exchanges:** `user.length + assistant.length < 50` chars
-- **Empty responses**
+Trivial exchanges are **not** indexed to avoid polluting the knowledge graph:
+
+**Greeting filter** -- messages matching these patterns (case-insensitive, after stripping trailing punctuation):
+
+```
+hi, hello, hey, bye, thanks, thank you, ok, okay, yes, no,
+привет, пока, спасибо, да, нет
+```
+
+**Length filter** -- exchanges where `user.length + assistant.length < indexMinLength` (default 50 chars).
+
+**Empty response filter** -- skipped if the LLM response is null or blank.
+
+> **Source:** `RagIndexingSystem.java:69-85`
 
 ### Fire-and-Forget
 
-Indexing is async and non-blocking. Failures logged as warnings.
+Indexing is asynchronous and non-blocking. The response pipeline is never delayed by RAG indexing:
+
+```java
+ragPort.index(document).whenComplete((v, ex) -> {
+    if (ex != null) {
+        log.warn("[RagIndexing] Failed to index: {}", ex.getMessage());
+    }
+});
+```
+
+If indexing fails, the error is logged but the conversation continues normally.
 
 ---
 
@@ -67,126 +142,246 @@ Indexing is async and non-blocking. Failures logged as warnings.
 
 `ContextBuildingSystem` (order=20) queries RAG before building the system prompt.
 
-1. Extract last user message
-2. Call `ragPort.query(userText, queryMode)`
-3. Inject result under `# Relevant Memory` in system prompt
+### Query Flow
 
-**System prompt placement:**
+1. Extract the last user message text from context
+2. Call `ragPort.query(userText, queryMode)` with the configured mode
+3. If the result is non-empty, store it as `context.setAttribute("rag.context", ragContext)`
+4. During system prompt construction, inject under `# Relevant Memory` header
+
+```java
+// ContextBuildingSystem.java -- retrieval
+String ragContext = ragPort.query(userQuery, properties.getRag().getQueryMode()).join();
+
+// ContextBuildingSystem.java -- injection into system prompt
+sb.append("# Relevant Memory\n");
+sb.append(ragContext);
+```
+
+### System Prompt Placement
+
+RAG context is injected **after** short-term memory and **before** active skill content:
+
 ```
 [Prompt sections: IDENTITY.md, RULES.md, ...]
-# Memory                    <-- short-term (daily notes)
-# Relevant Memory           <-- RAG context
-# Active Skill              <-- skill content
-# Available Tools           <-- tool definitions
+
+# Memory                    <-- short-term (daily notes, MEMORY.md)
+...
+
+# Relevant Memory           <-- RAG context (knowledge graph retrieval)
+...
+
+# Active Skill: coding      <-- skill content
+...
+
+# Available Tools            <-- tool definitions
+...
 ```
 
-If RAG query fails, the bot continues without RAG context.
+> **Source:** `ContextBuildingSystem.java:137-151, 197-202`
+
+### Error Handling
+
+If the RAG query fails (timeout, connection refused, 5xx), the error is logged and the system prompt is built without RAG context. The bot continues to work normally.
 
 ---
 
 ## Query Modes
 
+LightRAG supports four query modes, configurable in `preferences/runtime-config.json` via `rag.queryMode`:
+
 | Mode | Description | Best For |
 |------|-------------|----------|
-| `local` | Entity-centric search | "What port did we configure for Redis?" |
-| `global` | Community-summary search | "What patterns do we use for error handling?" |
-| `hybrid` | Both combined **(recommended)** | General use |
-| `naive` | Simple vector similarity | Fallback if graph is small |
+| `local` | Entity-centric search. Finds specific entities and their relationships in the knowledge graph. | Factual recall: "What port did we configure for Redis?" |
+| `global` | Community-summary search. Uses high-level summaries of entity clusters. | Thematic queries: "What patterns do we use for error handling?" |
+| `hybrid` | Combines local + global results. **(Recommended, default)** | General use -- balances precision and breadth |
+| `naive` | Simple vector similarity without knowledge graph. | Fallback if graph is empty or too small |
+
+> **See:** [LightRAG documentation](https://github.com/HKUDS/LightRAG) for details on how each mode traverses the knowledge graph.
 
 ---
 
 ## LightRAG Server Setup
 
-### Docker Compose
+### Docker Compose (Recommended)
+
+The project includes a ready-to-use Docker Compose configuration in `lightrag/`:
 
 ```yaml
+# lightrag/docker-compose.yml
 services:
   lightrag:
+    container_name: lightrag
     image: ghcr.io/hkuds/lightrag:latest
     ports:
-      - "9621:9621"
+      - "${PORT:-9621}:9621"
     volumes:
       - ./data/rag_storage:/app/data/rag_storage
       - ./data/inputs:/app/data/inputs
     env_file:
       - .env
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 ```
 
-### LightRAG Configuration (.env)
+Start it:
+
+```bash
+cd lightrag
+# Create/edit .env (set your LightRAG LLM + embedding provider keys)
+docker compose up -d
+```
+
+### LightRAG Configuration
+
+Key settings in `lightrag/.env`:
 
 ```bash
 # Server
 HOST=0.0.0.0
 PORT=9621
 
-# LLM (entity extraction)
+# LLM (for entity extraction and summarization)
 LLM_BINDING=openai
 LLM_MODEL=gpt-5.1
+OPENAI_LLM_REASONING_EFFORT=low
 LLM_BINDING_API_KEY=sk-...
 
-# Embedding
+# Embedding (for vector similarity)
 EMBEDDING_BINDING=openai
 EMBEDDING_MODEL=text-embedding-3-large
 EMBEDDING_DIM=3072
 EMBEDDING_BINDING_API_KEY=sk-...
 
-# Storage (file-based)
+# Storage (file-based, no external DB needed)
 LIGHTRAG_KV_STORAGE=JsonKVStorage
 LIGHTRAG_VECTOR_STORAGE=NanoVectorDBStorage
 LIGHTRAG_GRAPH_STORAGE=NetworkXStorage
+
+# Query tuning
+COSINE_THRESHOLD=0.2
+TOP_K=40
+CHUNK_TOP_K=20
+ENABLE_LLM_CACHE=true
+
+# Document processing
+CHUNK_SIZE=1200
+CHUNK_OVERLAP_SIZE=100
+SUMMARY_LANGUAGE=English
+
+# Concurrency
+MAX_ASYNC=4
+MAX_PARALLEL_INSERT=2
 ```
 
-### REST API
+### REST API Endpoints
 
-| Endpoint | Method | Used By |
-|----------|--------|---------|
-| `/query` | POST | `ContextBuildingSystem` |
-| `/documents/text` | POST | `RagIndexingSystem` |
-| `/health` | GET | Health checks |
+The bot communicates with LightRAG via three endpoints:
 
----
+| Endpoint | Method | Request Body | Response | Used By |
+|----------|--------|-------------|----------|---------|
+| `/query` | POST | `{"query": "...", "mode": "hybrid"}` | `{"response": "..."}` | `ContextBuildingSystem` |
+| `/documents/text` | POST | `{"text": "...", "file_source": "conv_20260207_143000.txt"}` | `200 OK` | `RagIndexingSystem` |
+| `/health` | GET | -- | `200 OK` | Health checks (diagnostics) |
 
-## How RAG Complements Short-Term Memory
+The `file_source` field uses a timestamp-based name (`conv_YYYYMMDD_HHmmss.txt`) to uniquely identify each indexed conversation exchange.
 
-| Layer | Scope | Survives `/new`? |
-|-------|-------|-----------------|
-| **Short-term** ([[Memory System]]) | Recent N days | Yes |
-| **Long-term** (RAG) | All indexed conversations | Yes |
+Optional authentication via `Authorization: Bearer <api-key>` header when `RAG_API_KEY` is set.
 
-Short-term memory provides recent context. RAG provides semantically relevant context from any past conversation. Both are injected into the system prompt.
+> **Source:** `LightRagAdapter.java`
 
 ---
 
 ## Configuration
 
-```bash
-RAG_ENABLED=false
-RAG_URL=http://localhost:9621
-RAG_API_KEY=                             # optional
-BOT_RAG_QUERY_MODE=hybrid               # local/global/hybrid/naive
-BOT_RAG_MAX_CONTEXT_TOKENS=2000
-BOT_RAG_TIMEOUT_SECONDS=10
-BOT_RAG_INDEX_MIN_LENGTH=50
+Edit `preferences/runtime-config.json`:
+
+```json
+{
+  "rag": {
+    "enabled": false,
+    "url": "http://localhost:9621",
+    "apiKey": "",
+    "queryMode": "hybrid",
+    "timeoutSeconds": 10,
+    "indexMinLength": 50
+  }
+}
 ```
+
+The `LightRagAdapter` creates a dedicated `OkHttpClient` with the configured timeout, derived from the shared base client.
+
+> **See:** [[Configuration]] for the full reference.
 
 ---
 
-## Verifying RAG Works
+## How RAG Complements Short-Term Memory
 
-1. Start LightRAG: `cd lightrag && docker compose up -d`
-2. Enable: `RAG_ENABLED=true RAG_URL=http://localhost:9621`
-3. Have a conversation about a specific topic
-4. Start new session: `/new`
-5. Ask about the previous topic -- answer should reference past context
+The bot has two memory layers that work together:
+
+| Layer | Mechanism | Scope | Survives `/new`? |
+|-------|-----------|-------|------------------|
+| **Short-term** ([[Memory System]]) | Daily notes (`YYYY-MM-DD.md`) + `MEMORY.md` | Recent N days (default 7) | Yes (separate from session) |
+| **Long-term** (RAG) | Knowledge graph via LightRAG | All indexed conversations | Yes (external storage) |
+
+**Short-term memory** (`# Memory` section in prompt) provides:
+- Today's conversation notes (timestamped)
+- Recent days' notes for continuity
+- Long-term `MEMORY.md` content (manually or LLM-curated)
+
+**RAG** (`# Relevant Memory` section in prompt) provides:
+- Semantically relevant context from any past conversation
+- Entity-relationship knowledge (e.g., "Redis was configured on port 6380")
+- High-level patterns and summaries across conversations
+
+Both are injected into the system prompt. Short-term memory appears first (more recent, more relevant), followed by RAG context (deeper, broader).
+
+---
+
+## Pipeline Integration
+
+| Order | System | RAG Behavior |
+|-------|--------|-------------|
+| 20 | `ContextBuildingSystem` | **Queries RAG** -- retrieves relevant context for the user's message |
+| 30 | `ToolLoopExecutionSystem` | LLM call + tool execution; system prompt includes `# Relevant Memory` from RAG |
+| 50 | `MemoryPersistSystem` | Persists to short-term memory (not RAG) |
+| 55 | `RagIndexingSystem` | **Indexes to RAG** -- formats and sends exchange to LightRAG |
+| 60 | `ResponseRoutingSystem` | Sends response to user |
+
+The read path (retrieval at order=20) runs **before** the write path (indexing at order=55), so the current exchange is not included in its own RAG retrieval -- only previous conversations are available.
 
 ---
 
 ## Debugging
 
+### Log Messages
+
 ```
 [Context] RAG context: 450 chars
 [RagIndexing] Indexed 380 chars
 [RagIndexing] Skipping trivial exchange
-[RAG] Query failed: HTTP 503
 ```
+
+On errors:
+
+```
+[RAG] Query failed: HTTP 503
+[RAG] Query error: Connection refused
+[RAG] Index failed: HTTP 500
+[RagIndexing] Failed to index: Connection refused
+```
+
+### Health Check
+
+`LightRagAdapter.isHealthy()` calls `GET /health` for diagnostics. Not called on every request -- available for monitoring integrations.
+
+### Verifying RAG Works
+
+1. Start LightRAG: `cd lightrag && docker compose up -d`
+2. Enable in bot: set `rag.enabled=true` and `rag.url=http://localhost:9621` in `preferences/runtime-config.json`
+3. Have a conversation about a specific topic
+4. Start a new session (`/new`)
+5. Ask about the previous topic -- the answer should reference past context under `# Relevant Memory`
+
+See also: [[Configuration]], [[Memory System]], [[Deployment]]

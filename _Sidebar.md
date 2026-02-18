@@ -4,6 +4,7 @@
 
 **Getting Started**
 - [[Quick Start]]
+- [[Dashboard]]
 - [[Configuration]]
 - [[Deployment]]
 
@@ -12,12 +13,14 @@
 - [[Model Routing]]
 - [[Skills]]
 - [[Tools]]
+- [[MCP]]
 
 **Features**
 - [[Plan Mode]]
 - [[Auto Mode]]
 - [[Memory System]]
 - [[RAG Integration]]
+- [[Webhooks]]
 - [[Security]]
 
 **Reference**

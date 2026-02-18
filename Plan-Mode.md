@@ -2,8 +2,6 @@
 
 Review-before-execute workflow for multi-step tool operations.
 
-This page reflects the ToolLoop refactor in `feat/toolloop-refactor-full` (PR #51).
-
 ---
 
 ## Overview

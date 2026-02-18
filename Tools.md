@@ -1,79 +1,257 @@
 # Tools
 
-Built-in tools and MCP integrations available to the agent.
+Built-in tools that the agent can call (via function/tool calling).
 
-This page reflects the **ToolLoop + OutgoingResponse + TurnOutcome** architecture.
-
----
-
-## How tools are used (execution model)
-
-Tools are executed inside **`ToolLoopSystem`**, which owns the internal loop:
-
-**LLM → tool calls → tool execution → tool results → LLM → … → final**
-
-Key invariants:
-- Raw conversation history is preserved.
-- When the loop stops (budget/deadline/denial), the bot emits **synthetic tool results** so the model has closure for any pending tool calls.
-- The final user-facing payload is represented by **`OutgoingResponse`** (single source of truth for transport).
+> **See also:** [[Configuration]] for runtime config, [[Skills]] for skill-specific tools, [[MCP]] for external tool servers.
 
 ---
 
-## Built-in tools
+## Tool Safety Model
 
-Tool names and operations are exposed to the model via tool definitions.
-
-Common built-ins:
-- **filesystem** — read/write/list/create/delete files, send file attachments
-- **shell** — execute commands (time-limited)
-- **brave_search** — web search
-- **browse** — web browsing / extraction
-- **imap / smtp** — email read/send
-- **goal_management** — auto mode goals/tasks/diary
-- **skill_management** — create/list/get/delete skills
-- **skill_transition** — transition to another skill
-- **datetime / weather** — utilities
-
-(Exact availability depends on configuration.)
+- Most tools can be enabled/disabled at runtime in `preferences/runtime-config.json` (dashboard: Settings).
+- File and shell access are sandboxed to the tool workspace (`bot.tools.*.workspace`).
+- Destructive actions may require user confirmation when tool confirmations are enabled.
 
 ---
 
-## Safety & policies
+## Runtime Configuration
 
-### Timeouts / budgets
-- Tool execution count is limited by the per-turn budget (see [[Configuration]]: `bot.turn.*`).
-- Tool execution is time-bounded indirectly by the per-turn **deadline**.
+Tools are primarily controlled via `runtime-config.json` under `tools` and `security`:
 
-### Confirmation / policy denials
-Some tools (or specific operations) may require confirmation or be denied by policy.
-In those cases ToolLoop will:
-- produce a tool result with a **machine-readable failure kind** (e.g. `CONFIRMATION_DENIED`, `POLICY_DENIED`), and
-- follow the configured stop policy (usually stop early with a safe user-facing message).
+```json
+{
+  "tools": {
+    "filesystemEnabled": true,
+    "shellEnabled": true,
+    "browserEnabled": true,
+    "braveSearchEnabled": false,
+    "braveSearchApiKey": "...",
+    "skillManagementEnabled": true,
+    "skillTransitionEnabled": true,
+    "tierEnabled": true,
+    "goalManagementEnabled": true
+  },
+  "security": {
+    "toolConfirmationEnabled": false,
+    "toolConfirmationTimeoutSeconds": 60
+  }
+}
+```
 
 ---
 
-## MCP integrations (via Skills)
+## Workspace Sandboxing (FileSystem/Shell)
 
-MCP (Model Context Protocol) extends tool availability by launching external stdio-based servers.
-MCP servers are configured **per skill** (see [[Skills]]).
+File and shell tools operate only inside the configured workspace:
 
-At runtime:
-1. Skill activates
-2. MCP server starts (stdio)
-3. Tools are discovered and exposed to the model
-4. Tool calls are executed by the MCP adapter like normal tools
+- `bot.tools.filesystem.workspace`
+- `bot.tools.shell.workspace`
+
+In Docker, set these via env and mount volumes:
+
+```bash
+docker run -d \
+  -e STORAGE_PATH=/app/workspace \
+  -e TOOLS_WORKSPACE=/app/sandbox \
+  -v golemcore-bot-data:/app/workspace \
+  -v golemcore-bot-sandbox:/app/sandbox \
+  -p 8080:8080 \
+  golemcore-bot:latest
+```
 
 ---
 
-## Adding a new tool
+## Built-in Tools
 
-If you are adding a native tool (Java):
-1. Implement the tool interface used by the tool registry
-2. Provide a JSON schema input definition
-3. Ensure outputs are bounded (truncate very large outputs)
-4. Add tests for:
-   - successful execution
-   - failure policy mapping
-   - large output handling
+### `filesystem`
 
-If you are adding an MCP tool: prefer an MCP server + skill configuration over new Java code.
+Sandboxed file operations (read/write/list/create/delete/send) under the tool workspace.
+
+**Operations:**
+
+| Operation | Description |
+|-----------|-------------|
+| `read_file` | Read file content by path |
+| `write_file` | Write or overwrite file content |
+| `list_directory` | List files and directories at a path |
+| `create_directory` | Create a new directory (with parents) |
+| `delete` | Delete a file or empty directory |
+| `file_info` | Get file metadata (size, modified time, etc.) |
+| `send_file` | Send a file as an attachment to the user |
+
+All paths are resolved relative to the tool workspace. Path traversal attempts (e.g., `../../../etc/passwd`) are rejected.
+
+---
+
+### `shell`
+
+Sandboxed command execution under the tool workspace.
+
+**Input fields:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `command` | string | Yes | The command to execute |
+| `timeout` | int | No | Timeout in seconds (default/max enforced by config) |
+| `workdir` | string | No | Working directory relative to tool workspace |
+
+Commands run with the tool workspace as the default working directory. The shell tool enforces command injection detection when security settings are enabled.
+
+---
+
+### `browse`
+
+Headless browsing (Playwright) to extract page content or capture screenshots.
+
+**Input fields:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `url` | string | Yes | The URL to browse |
+| `mode` | string | No | `text` (default), `html`, or `screenshot` |
+
+**Docker requirements** for the browser tool (Chromium sandbox):
+
+```bash
+docker run -d \
+  --shm-size=256m \
+  --cap-add=SYS_ADMIN \
+  ...
+```
+
+---
+
+### `brave_search`
+
+Web search via Brave Search API.
+
+Requires `tools.braveSearchEnabled=true` and `tools.braveSearchApiKey` in runtime config.
+
+Get a free API key at [https://brave.com/search/api/](https://brave.com/search/api/) (2000 queries/month).
+
+---
+
+### `skill_management`
+
+Create, list, get, and delete skills at runtime. Writes under `workspace/skills/` in the storage workspace.
+
+**Operations:**
+
+| Operation | Description |
+|-----------|-------------|
+| `create_skill` | Create a new skill with name, description, and content |
+| `list_skills` | List all available skills |
+| `get_skill` | Get full content of a specific skill |
+| `delete_skill` | Delete a skill |
+
+See [[Skills]] for skill format and validation rules.
+
+---
+
+### `skill_transition`
+
+Switch the active skill or pipeline step.
+
+**Input fields:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `target_skill` | string | Yes | Name of the skill to transition to |
+| `reason` | string | No | Why the transition is needed (logged) |
+
+See [[Skills]] for pipeline transitions and conditional routing.
+
+---
+
+### `set_tier`
+
+Switch model tier mid-conversation (`balanced`, `smart`, `coding`, `deep`).
+
+**Input fields:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `tier` | string | Yes | Target tier name |
+
+- If the user has `tierForce=true`, the tool returns an error
+- Session-only (does not persist to user preferences)
+
+See [[Model Routing]] for tier priority and selection logic.
+
+---
+
+### `goal_management`
+
+Auto Mode goal, task, and diary management. Provides operations for creating goals, planning tasks, updating statuses, and writing diary entries.
+
+**Operations:** `create_goal`, `list_goals`, `plan_tasks`, `update_task_status`, `write_diary`, `complete_goal`
+
+See [[Auto Mode]] for the full operations reference and lifecycle.
+
+---
+
+### `imap` / `smtp`
+
+Email tools for reading (IMAP) and sending (SMTP) email.
+
+Configured in runtime config under `tools.imap` and `tools.smtp`:
+
+```json
+{
+  "tools": {
+    "imap": {
+      "enabled": false,
+      "host": "imap.example.com",
+      "port": 993,
+      "username": "user@example.com",
+      "password": "...",
+      "security": "ssl",
+      "sslTrust": "",
+      "connectTimeout": 10000,
+      "readTimeout": 30000,
+      "maxBodyLength": 50000,
+      "defaultMessageLimit": 20
+    },
+    "smtp": {
+      "enabled": false,
+      "host": "smtp.example.com",
+      "port": 587,
+      "username": "user@example.com",
+      "password": "...",
+      "security": "starttls",
+      "sslTrust": "",
+      "connectTimeout": 10000,
+      "readTimeout": 30000
+    }
+  }
+}
+```
+
+Credentials are hidden from the LLM (single-account design). The LLM can read/send email but never sees the raw credentials.
+
+**SSL Trust options:**
+- `""` (default) -- strict certificate verification
+- `"*"` -- trust all certificates (useful for self-signed certs)
+- `"host1 host2"` -- trust only specific hosts (space-separated)
+
+---
+
+### `send_voice`
+
+Synthesize and send voice responses via ElevenLabs TTS. Available when voice is enabled and configured.
+
+This is a secondary voice mechanism -- the primary mechanism is the LLM voice prefix (auto-detected by `ResponseRoutingSystem`).
+
+---
+
+### `datetime` / `weather`
+
+Utility tools for getting current date/time and weather information.
+
+---
+
+## See Also
+
+- [[Configuration]] -- Full runtime config reference
+- [[Skills]] -- Skill-based tool extensions and MCP servers
+- [[MCP]] -- Model Context Protocol for external tool servers

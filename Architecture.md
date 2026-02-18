@@ -2,8 +2,6 @@
 
 GolemCore Bot uses **Hexagonal Architecture** (Ports & Adapters) combined with an **ECS-inspired agent loop** for message processing.
 
-This page reflects the **ToolLoop/TurnOutcome/OutgoingResponse** refactor currently in the `feat/toolloop-refactor-full` branch (PR #51).
-
 ---
 
 ## High-Level Overview
