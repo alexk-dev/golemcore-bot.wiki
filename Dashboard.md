@@ -1,11 +1,24 @@
 # Dashboard
 
-How to use the built-in web dashboard for chat and configuration.
+How to use the built-in web dashboard for chat, sessions, plans, logs, and embedded IDE workflows.
 
 ## Access
 
-- URL: `http://localhost:8080/dashboard`
-- WebSocket chat endpoint (used by the UI): `/ws/chat?token=...`
+- Base URL: `http://localhost:8080/dashboard`
+- WebSocket chat endpoint (UI): `/ws/chat?token=...`
+- WebSocket logs endpoint (Logs page): `/ws/logs?token=...&afterSeq=...`
+
+### Main Routes
+
+- `/dashboard/chat` (also `/dashboard/`) - chat workspace
+- `/dashboard/sessions` - browse and maintain sessions
+- `/dashboard/ide` - embedded code editor
+- `/dashboard/logs` - live and buffered logs
+- `/dashboard/settings` - runtime config and integrations
+- `/dashboard/skills` - skill library
+- `/dashboard/prompts` - prompt configuration
+- `/dashboard/analytics` - analytics view
+- `/dashboard/diagnostics` - diagnostics utilities
 
 ## Authentication
 
@@ -16,77 +29,146 @@ The dashboard uses a single admin account.
 
 ### First Run Password
 
-On first startup (when `preferences/admin.json` does not exist), the bot generates a temporary admin password and prints it in the application logs.
+On first startup (when `preferences/admin.json` does not exist), the bot generates a temporary admin password and prints it in logs:
 
-Look for a log block like:
-
-```
+```text
 DASHBOARD TEMPORARY PASSWORD (change after first login!)
 Password: <generated>
 ```
 
-After logging in, change it in the dashboard.
-
 ### Provide a Known Password (Optional)
 
-If you want a preconfigured password (no temporary password in logs), set a **BCrypt hash** via Spring properties:
+If you want a predefined password (no temporary password in logs), set a BCrypt hash:
 
-- Property: `bot.dashboard.admin-password-hash`
-- Env var (Spring relaxed binding): `BOT_DASHBOARD_ADMIN_PASSWORD_HASH`
+- Spring property: `bot.dashboard.admin-password-hash`
+- Env var: `BOT_DASHBOARD_ADMIN_PASSWORD_HASH`
 
-The value must be a BCrypt hash (not a plaintext password).
+The value must be a BCrypt hash, not plaintext.
 
-## Configure The Bot
+## Runtime Configuration
 
-Most settings are stored in the workspace runtime config file and are editable from the dashboard:
+Most bot settings are edited in the dashboard and persisted to:
 
-- Runtime config file: `preferences/runtime-config.json`
-- API endpoints (used by the UI): `GET /api/settings/runtime`, `PUT /api/settings/runtime`
+- `preferences/runtime-config.json`
+- API: `GET /api/settings/runtime`, `PUT /api/settings/runtime`
 
 Typical first setup:
 
-1. Set LLM provider API keys in Settings > LLM Providers.
-2. Choose tier models in Settings > Models.
-3. (Optional) Enable Telegram and paste bot token in Settings > Telegram.
+1. Configure provider API keys and API types in `llm.providers`.
+2. Choose tier models in `modelRouter`.
+3. Optionally enable Telegram (`telegram.enabled`, `telegram.token`).
 
-## Settings Sections
+## Sessions and Active Conversation
 
-The dashboard settings are organized into 4 blocks:
+Dashboard session APIs are under `/api/sessions`:
 
-### Core
-- **General** — Language, timezone
-- **Telegram** — Bot token, auth mode, allowed users, invite codes
-- **Models** — Tier model assignment, temperature, dynamic tier toggle
-- **LLM Providers** — API keys, base URLs, timeouts per provider
+- `GET /api/sessions` - list sessions
+- `GET /api/sessions/recent` - list recent sessions for a channel/client
+- `GET /api/sessions/active` - resolve active conversation key
+- `POST /api/sessions/active` - switch active conversation
+- `POST /api/sessions` - create web session
+- `GET /api/sessions/{id}` - session details/messages
+- `POST /api/sessions/{id}/compact` - compact history
+- `POST /api/sessions/{id}/clear` - clear messages
+- `DELETE /api/sessions/{id}` - delete session
 
-### Tools
-- **Browser** — Playwright settings (type, headless, timeout, user agent)
-- **Brave Search** — API key, enable/disable
-- **Filesystem** — Enable/disable sandboxed file access
-- **Shell** — Enable/disable sandboxed command execution
-- **Email** — IMAP/SMTP configuration
-- **Automation** — Skill management, skill transition, tier tool toggles
-- **Goals** — Goal management tool toggle
+Notes:
 
-### Runtime
-- **Voice** — ElevenLabs STT/TTS settings
-- **Memory** — Enable/disable, recent days window
-- **Skills** — Enable/disable, progressive loading
-- **Turn** — Max LLM calls, tool executions, deadline
-- **Usage** — Usage tracking toggle
-- **RAG** — LightRAG URL, API key, query mode
-- **MCP** — Enable/disable, startup/idle timeouts
-- **Auto Mode** — Tick interval, task time limit, max goals, notifications
-- **Webhooks** — Enable, bearer token, hook mappings
+- Web sessions are scoped by `clientInstanceId` and conversation key.
+- The server maintains an active-session pointer and repairs stale pointers when possible.
 
-### Advanced
-- **Rate Limiting** — Per-user request limits
-- **Security** — Input sanitization, injection detection, tool confirmation
-- **Compaction** — Context token limits, keep-last-messages
+## Plan Mode Panel
+
+The chat sidebar uses `/api/plans` endpoints with a required `sessionId`:
+
+- `GET /api/plans`
+- `POST /api/plans/mode/on`
+- `POST /api/plans/mode/off`
+- `POST /api/plans/mode/done`
+- `POST /api/plans/{planId}/approve`
+- `POST /api/plans/{planId}/cancel`
+- `POST /api/plans/{planId}/resume`
+
+This keeps plan mode state and actions session-scoped in the dashboard.
+
+## Embedded IDE
+
+The dashboard includes a lightweight IDE based on CodeMirror and React Arborist.
+
+### Features
+
+- Tree view from filesystem workspace root (`bot.tools.filesystem.workspace`)
+- Tree search and Quick Open dialog with recency/pin priority
+- Multi-tab editing with dirty state tracking
+- Create, rename, and delete from tree actions
+- Syntax highlighting by extension
+- Save and unsaved-close flow with confirmation
+- Resizable file tree panel
+
+### Keyboard Shortcuts
+
+- Save: `Ctrl+S` / `Cmd+S`
+- Quick Open: `Ctrl+P` / `Cmd+P`
+- Close active tab: `Ctrl+W` / `Cmd+W`
+- Prev/next tab: `Alt+Left` / `Alt+Right`
+
+### Files API
+
+All file endpoints require authenticated dashboard access.
+
+- `GET /api/files/tree?path=` - list nodes for directory (`path` empty means workspace root)
+- `GET /api/files/content?path=...` - get UTF-8 file content and metadata
+- `POST /api/files/content` - create file
+- `PUT /api/files/content` - save file
+- `POST /api/files/rename` - rename/move path
+- `DELETE /api/files?path=...` - delete file or directory recursively
+
+Example create/save payload:
+
+```json
+{
+  "path": "relative/path/to/file.txt",
+  "content": "new content"
+}
+```
+
+Rename payload:
+
+```json
+{
+  "sourcePath": "old/name.txt",
+  "targetPath": "new/name.txt"
+}
+```
+
+### Files Security Model
+
+- Paths are resolved relative to filesystem workspace root
+- Absolute paths and path traversal are rejected
+- Existing ancestry is checked with `toRealPath()` against workspace root
+- Symlinks are not traversed in tree listing
+- Workspace root cannot be renamed or deleted
+- Non-UTF-8 files are rejected for editor reads
+- Maximum editable file size is 2 MB
+
+## Logs
+
+The Logs page provides:
+
+- Live stream over WebSocket (`/ws/logs`)
+- Infinite scroll for buffered records (`GET /api/system/logs`)
+- Client-side filters by level/logger/text
+
+Runtime options:
+
+- `bot.dashboard.logs.enabled`
+- `bot.dashboard.logs.max-entries`
+- `bot.dashboard.logs.default-page-size`
+- `bot.dashboard.logs.max-page-size`
 
 ## MFA (Optional)
 
-The dashboard supports TOTP MFA for the admin account.
+Dashboard admin account supports TOTP MFA:
 
 - Status: `GET /api/auth/mfa-status`
 - Setup: `POST /api/auth/mfa/setup`
@@ -95,6 +177,7 @@ The dashboard supports TOTP MFA for the admin account.
 
 ## See Also
 
-- [[Quick Start]] — First run guide
-- [[Configuration]] — Full configuration reference
-- [[Deployment]] — Production setup
+- [[Quick Start]]
+- [[Configuration]]
+- [[Tools]]
+- [[Deployment]]

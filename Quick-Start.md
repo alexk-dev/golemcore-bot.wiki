@@ -2,18 +2,15 @@
 
 Get GolemCore Bot running quickly (Docker or JAR) and configure it via the web dashboard.
 
----
-
 ## Prerequisites
 
-- Docker (recommended) OR Java 17+ with Maven 3.x
-- At least one LLM API key (OpenAI, Anthropic, or similar)
-
----
+- Docker (recommended) OR Java 25+ with Maven 3.x
+- At least one LLM API key (OpenAI, Anthropic, Google, or compatible)
+- Optional for local dashboard frontend development: Node.js 20.19+ and npm 10+
 
 ## Method 1: Docker (Recommended)
 
-### 1. Clone & Build
+### 1. Clone and Build
 
 ```bash
 git clone https://github.com/alexk-dev/golemcore-bot.git
@@ -21,7 +18,7 @@ cd golemcore-bot
 ./mvnw compile jib:dockerBuild
 ```
 
-### 2. Run (Persist Workspace + Sandbox)
+### 2. Run (Persist Workspace and Sandbox)
 
 ```bash
 docker run -d \
@@ -39,69 +36,67 @@ docker run -d \
 docker logs -f golemcore-bot
 ```
 
-Why the extra Docker flags?
+Why `--shm-size` and `--cap-add`?
 
-- `--shm-size=256m` and `--cap-add=SYS_ADMIN` are needed for the browser tool (Playwright/Chromium) in containers.
+- Browser tool (Playwright/Chromium) in containers needs `--shm-size=256m` and `--cap-add=SYS_ADMIN`.
 
-### 3. Open Dashboard + Login
+### 3. Open Dashboard and Login
 
 - Open `http://localhost:8080/dashboard`
 - Username: `admin`
-- On first start, the bot prints a temporary admin password in logs.
+- On first start, temporary admin password is printed in logs
 
-See [[Dashboard]] for the full dashboard guide.
+Useful routes after login:
+
+- Chat: `http://localhost:8080/dashboard/chat`
+- Embedded IDE: `http://localhost:8080/dashboard/ide`
+- Sessions: `http://localhost:8080/dashboard/sessions`
+- Logs: `http://localhost:8080/dashboard/logs`
+
+See [[Dashboard]] for full details.
 
 ### 4. Configure LLM Providers
 
-In the dashboard Settings, set at least one provider API key (stored in `preferences/runtime-config.json`).
+In Settings, configure provider API keys and API types (persisted to `preferences/runtime-config.json`).
 
-Example runtime config snippet:
+Example:
 
 ```json
 {
   "llm": {
     "providers": {
-      "openai": { "apiKey": "sk-proj-..." },
-      "anthropic": { "apiKey": "sk-ant-..." }
+      "openai": { "apiKey": "sk-proj-...", "apiType": "openai" },
+      "anthropic": { "apiKey": "sk-ant-...", "apiType": "anthropic" },
+      "google": { "apiKey": "AIza...", "apiType": "gemini" }
     }
   }
 }
 ```
 
----
-
 ## First Conversation
 
-Use the dashboard chat UI at `http://localhost:8080/dashboard`.
+Use the dashboard chat UI and try `/help`.
 
-Slash commands work in chat (e.g. `/help`, `/skills`, `/status`).
+Common commands:
 
-| Command | Description |
-|---------|-------------|
-| `/help` | Show all available commands |
-| `/skills` | List available skills |
-| `/tools` | List enabled tools |
-| `/status` | Show session info + usage stats |
-| `/new` or `/reset` | Start new conversation |
-| `/compact [N]` | Compact conversation history, keep last N messages |
-| `/stop` | Stop the current run (interrupt) |
-| `/tier [tier] [force]` | Set model tier (balanced/smart/coding/deep) |
-
----
+- `/help`
+- `/skills`
+- `/tools`
+- `/status`
+- `/new` or `/reset`
+- `/compact [N]`
+- `/stop`
+- `/tier [tier] [force]`
 
 ## Telegram (Optional)
 
-Enable Telegram in dashboard Settings (stored in runtime config):
+Enable Telegram in dashboard settings:
 
 - `telegram.enabled=true`
-- `telegram.token=<bot token from @BotFather>`
-- Add users to the allowlist (or use invite-only mode)
+- `telegram.token=<bot token>`
+- Configure allowlist or invite-only mode
 
-After saving settings, restart Telegram from the dashboard (or restart the container).
-
-Send `/help` to your bot on Telegram to see available commands.
-
----
+After saving, restart Telegram from dashboard (or restart container).
 
 ## Method 2: JAR (Alternative)
 
@@ -109,18 +104,28 @@ Send `/help` to your bot on Telegram to see available commands.
 git clone https://github.com/alexk-dev/golemcore-bot.git
 cd golemcore-bot
 ./mvnw clean package -DskipTests
-java -jar target/golemcore-bot-0.1.0-SNAPSHOT.jar
+java -jar target/*.jar
 ```
 
-Then open the dashboard at `http://localhost:8080/dashboard` and configure providers.
+Then open `http://localhost:8080/dashboard` and configure providers.
 
----
+## Optional: Run Dashboard Frontend Locally
+
+Use this mode when you work on dashboard UI code.
+
+```bash
+cd dashboard
+npm install
+npm run dev
+```
+
+Vite runs with API proxying to `http://localhost:8080` (backend should be running).
 
 ## Next Steps
 
-- [[Dashboard]] -- Web UI for configuration and chat
-- [[Configuration]] -- All settings explained
-- [[Tools]] -- Built-in tools reference
-- [[Skills]] -- Create custom skills and workflows
-- [[Model Routing]] -- Tier-based model selection
-- [[Deployment]] -- Production deployment guide
+- [[Dashboard]]
+- [[Configuration]]
+- [[Tools]]
+- [[Skills]]
+- [[Model Routing]]
+- [[Deployment]]
