@@ -45,6 +45,7 @@ Why `--shm-size` and `--cap-add`?
 - Open `http://localhost:8080/dashboard`
 - Username: `admin`
 - On first start, temporary admin password is printed in logs
+- Optional: preset password via `BOT_DASHBOARD_ADMIN_PASSWORD`
 
 Useful routes after login:
 
@@ -58,6 +59,8 @@ See [[Dashboard]] for full details.
 ### 4. Configure LLM Providers
 
 In Settings, configure provider API keys and API types (persisted to `preferences/runtime-config.json`).
+
+Note: chat is locked until startup setup is complete; the dashboard will guide you via `/dashboard/setup`.
 
 Example:
 
