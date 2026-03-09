@@ -10,10 +10,10 @@
 
 | Category | Highlights |
 |----------|-----------|
-| **Web Dashboard** | Built-in UI for configuration, chat, and monitoring — no env vars needed for most settings |
-| **Intelligent Processing** | 4-tier model selection with per-user overrides, dynamic tier escalation, context overflow protection |
-| **Tools** | 12+ built-in tools (incl. IMAP/SMTP email), MCP protocol support, sandboxed execution, tool confirmation workflow |
-| **Advanced Capabilities** | Plan mode (review-before-execute), auto mode (autonomous goals), skill pipelines, RAG integration, LLM-powered compaction, modular system prompt |
+| **Web Dashboard** | Built-in UI for setup, chat, scheduler management, model catalog, plugin marketplace, and monitoring |
+| **Intelligent Processing** | 4-tier model selection with per-user overrides, provider-scoped model catalog, dynamic tier escalation, context overflow protection |
+| **Tools & Integrations** | Sandboxed core tools plus plugin-backed browser, search, mail, weather, RAG, and voice integrations |
+| **Advanced Capabilities** | Plan mode, schedule-driven auto mode, skill pipelines, runtime progress events, RAG integration, LLM-powered compaction |
 | **Multi-LLM & Channels** | OpenAI, Anthropic, Google, custom endpoints; Telegram channel with voice; webhooks for external integrations |
 | **Security** | 5 security layers, rate limiting, user allowlists, tool confirmation |
 
@@ -88,7 +88,15 @@ docker run -d --name golemcore-bot \
 open http://localhost:8080/dashboard
 ```
 
-Most settings (LLM API keys, Telegram token, tool toggles, etc.) are configured in the **dashboard** and persisted to `preferences/runtime-config.json`. See [[Dashboard]] and [[Configuration]] for details.
+Most settings are configured in the **dashboard**. Typical first-run flow:
+
+1. `Setup` or `LLM Providers`
+2. `Model Catalog`
+3. `Model Router`
+4. optional `Plugin Marketplace`
+5. optional `Scheduler` for auto mode
+
+Configuration is persisted to `preferences/runtime-config.json` and plugin-specific files under `preferences/plugins/`. See [[Dashboard]] and [[Configuration]] for details.
 
 ---
 

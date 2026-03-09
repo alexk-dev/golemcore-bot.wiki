@@ -1,14 +1,14 @@
 # Quick Start
 
-Get GolemCore Bot running quickly (Docker or JAR) and configure it via the web dashboard.
+Get GolemCore Bot running quickly and configure it through the web dashboard.
 
 ## Prerequisites
 
-- Docker (recommended) OR Java 25+ with Maven 3.x
-- At least one LLM API key (OpenAI, Anthropic, Google, or compatible)
-- Optional for local dashboard frontend development: Node.js 20.19+ and npm 10+
+- Docker (recommended) or Java 25+ with Maven 3.x
+- at least one LLM API key
+- optional for dashboard frontend development: Node.js 20.19+ and npm 10+
 
-## Method 1: Docker (Recommended)
+## Method 1: Docker
 
 ### 1. Clone and Build
 
@@ -18,7 +18,7 @@ cd golemcore-bot
 ./mvnw compile jib:dockerBuild
 ```
 
-### 2. Run (Persist Workspace and Sandbox)
+### 2. Run
 
 ```bash
 docker run -d \
@@ -36,20 +36,22 @@ docker run -d \
 docker logs -f golemcore-bot
 ```
 
-Why `--shm-size` and `--cap-add`?
+Why the extra Docker flags?
 
-- Browser tool (Playwright/Chromium) in containers needs `--shm-size=256m` and `--cap-add=SYS_ADMIN`.
+- `--shm-size=256m` and `--cap-add=SYS_ADMIN` are needed for the browser tool and Playwright inside containers.
 
 ### 3. Open Dashboard and Login
 
 - Open `http://localhost:8080/dashboard`
 - Username: `admin`
-- On first start, temporary admin password is printed in logs
-- Optional: preset password via `BOT_DASHBOARD_ADMIN_PASSWORD`
+- On first start, the bot prints a temporary admin password in logs
 
 Useful routes after login:
 
 - Chat: `http://localhost:8080/dashboard/chat`
+- Setup: `http://localhost:8080/dashboard/setup`
+- Settings: `http://localhost:8080/dashboard/settings`
+- Scheduler: `http://localhost:8080/dashboard/scheduler`
 - Embedded IDE: `http://localhost:8080/dashboard/ide`
 - Sessions: `http://localhost:8080/dashboard/sessions`
 - Logs: `http://localhost:8080/dashboard/logs`
@@ -58,11 +60,9 @@ See [[Dashboard]] for full details.
 
 ### 4. Configure LLM Providers
 
-In Settings, configure provider API keys and API types (persisted to `preferences/runtime-config.json`).
+Open `http://localhost:8080/dashboard/setup` or go directly to `Settings -> LLM Providers`.
 
-Note: chat is locked until startup setup is complete; the dashboard will guide you via `/dashboard/setup`.
-
-Example:
+Set at least one provider API key and API type in `preferences/runtime-config.json`.
 
 ```json
 {
@@ -76,9 +76,19 @@ Example:
 }
 ```
 
+Then finish the routing flow:
+
+1. `Settings -> Model Catalog` if you want to edit or discover model definitions from a provider API
+2. `Settings -> Model Router` to assign the routing and tier models the bot will actually use
+
+Optional next steps:
+
+- `Plugin Marketplace` to install official integrations such as browser, search, mail, weather, LightRAG, and voice providers
+- `Auto Mode` plus `/dashboard/scheduler` to create cron-based autonomous runs for goals and tasks
+
 ## First Conversation
 
-Use the dashboard chat UI and try `/help`.
+Use the dashboard chat UI.
 
 Common commands:
 
@@ -86,22 +96,22 @@ Common commands:
 - `/skills`
 - `/tools`
 - `/status`
-- `/new` or `/reset`
-- `/compact [N]`
-- `/stop`
-- `/tier [tier] [force]`
+- `/new`
+- `/compact`
+- `/tier`
+- `/model`
 
-## Telegram (Optional)
+## Telegram
 
 Enable Telegram in dashboard settings:
 
 - `telegram.enabled=true`
 - `telegram.token=<bot token>`
-- Configure allowlist or invite-only mode
+- configure allowlist or invite-only mode
 
-After saving, restart Telegram from dashboard (or restart container).
+After saving, restart Telegram from the dashboard or restart the container.
 
-## Method 2: JAR (Alternative)
+## Method 2: JAR
 
 ```bash
 git clone https://github.com/alexk-dev/golemcore-bot.git
@@ -110,11 +120,9 @@ cd golemcore-bot
 java -jar target/*.jar
 ```
 
-Then open `http://localhost:8080/dashboard` and configure providers.
+Then open `http://localhost:8080/dashboard` and complete setup.
 
 ## Optional: Run Dashboard Frontend Locally
-
-Use this mode when you work on dashboard UI code.
 
 ```bash
 cd dashboard
@@ -122,7 +130,7 @@ npm install
 npm run dev
 ```
 
-Vite runs with API proxying to `http://localhost:8080` (backend should be running).
+Vite proxies API requests to `http://localhost:8080`.
 
 ## Next Steps
 
