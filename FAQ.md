@@ -6,7 +6,11 @@ Frequently asked questions about GolemCore Bot.
 
 ## What is GolemCore Bot?
 
-An open-source autonomous agent framework (Java/Spring Boot) built around:
+An AI-native runtime for the GolemCore ecosystem.
+
+It is designed to run and operate channel-connected agents with skills, plugins, MCP, memory, traces, and Hive-connected control flows.
+
+At the engine level it is built around:
 - **ToolLoop** (single-turn internal LLM↔tools loop)
 - **typed outcomes** (`TurnOutcome`, `FailureEvent`, `RoutingOutcome`)
 - **transport-only routing** with `OutgoingResponse` as the single source of truth
