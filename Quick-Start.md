@@ -4,23 +4,18 @@ Get GolemCore Bot running quickly and configure it through the web dashboard.
 
 ## Prerequisites
 
-- Docker (recommended) or Java 25+ with Maven 3.x
+- Docker
 - at least one LLM API key
+- optional for local builds or contributor workflows: Java 25+ and Maven 3.x
 - optional for dashboard frontend development: Node.js 20.19+ and npm 10+
 
-## Method 1: Docker
+## Method 1: Run the published image
 
-### 1. Clone and Build
-
-```bash
-git clone https://github.com/alexk-dev/golemcore-bot.git
-cd golemcore-bot
-./mvnw compile jib:dockerBuild
-```
-
-### 2. Run
+### 1. Run
 
 ```bash
+docker pull ghcr.io/alexk-dev/golemcore-bot:latest
+
 docker run -d \
   --name golemcore-bot \
   --shm-size=256m \
@@ -31,7 +26,7 @@ docker run -d \
   -v golemcore-bot-sandbox:/app/sandbox \
   -p 8080:8080 \
   --restart unless-stopped \
-  golemcore-bot:latest
+  ghcr.io/alexk-dev/golemcore-bot:latest
 
 docker logs -f golemcore-bot
 ```
@@ -40,7 +35,7 @@ Why the extra Docker flags?
 
 - `--shm-size=256m` and `--cap-add=SYS_ADMIN` are needed for the browser tool and Playwright inside containers.
 
-### 3. Open Dashboard and Login
+### 2. Open Dashboard and Login
 
 - Open `http://localhost:8080/dashboard`
 - Username: `admin`
@@ -58,7 +53,7 @@ Useful routes after login:
 
 See [[Dashboard]] for full details.
 
-### 4. Configure LLM Providers
+### 3. Configure LLM Providers
 
 Open `http://localhost:8080/dashboard/setup` or go directly to `Settings -> LLM Providers`.
 
@@ -85,6 +80,8 @@ Optional next steps:
 
 - `Plugin Marketplace` to install official integrations such as browser, search, mail, weather, LightRAG, and voice providers
 - `Auto Mode` plus `/dashboard/scheduler` to create cron-based autonomous runs for goals and tasks
+- `Hive` to join the GolemCore control plane for inspection and control flows
+- skills with MCP-backed tooling for GitHub or custom integrations
 
 ## First Conversation
 
@@ -111,7 +108,17 @@ Enable Telegram in dashboard settings:
 
 After saving, restart Telegram from the dashboard or restart the container.
 
-## Method 2: JAR
+## Method 2: Build the Docker image locally
+
+```bash
+git clone https://github.com/alexk-dev/golemcore-bot.git
+cd golemcore-bot
+./mvnw compile jib:dockerBuild
+```
+
+Then run the same Docker command from Method 1, replacing the image reference with `golemcore-bot:latest`.
+
+## Method 3: Run as a JAR
 
 ```bash
 git clone https://github.com/alexk-dev/golemcore-bot.git
@@ -139,4 +146,5 @@ Vite proxies API requests to `http://localhost:8080`.
 - [[Tools]]
 - [[Skills]]
 - [[Model Routing]]
+- [[Hive Integration]]
 - [[Deployment]]

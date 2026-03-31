@@ -20,6 +20,7 @@
 - [[Auto Mode]]
 - [[Memory System]]
 - [[RAG Integration]]
+- [[Hive Integration]]
 - [[Webhooks]]
 - [[Security]]
 

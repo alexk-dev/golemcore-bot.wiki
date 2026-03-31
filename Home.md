@@ -1,102 +1,95 @@
 # GolemCore Bot
 
-> AI assistant framework with intelligent model routing, multi-LLM support, and autonomous execution capabilities
+> AI-native runtime for the GolemCore ecosystem — build, run, extend, and inspect channel-connected agents with skills, plugins, MCP, memory, and Hive.
 
-**GolemCore Bot** is an extensible AI assistant built with **Spring Boot 4.0.2** (Java 17). It processes messages through an ordered pipeline of specialized systems, supports multiple LLM providers, and offers powerful tool integrations including MCP protocol support. Configuration is managed through a built-in **web dashboard**.
+**GolemCore Bot** is the runtime layer for the GolemCore ecosystem.
 
----
-
-## Key Features
-
-| Category | Highlights |
-|----------|-----------|
-| **Web Dashboard** | Built-in UI for setup, chat, scheduler management, model catalog, plugin marketplace, and monitoring |
-| **Intelligent Processing** | 4-tier model selection with per-user overrides, provider-scoped model catalog, dynamic tier escalation, context overflow protection |
-| **Tools & Integrations** | Sandboxed core tools plus plugin-backed browser, search, mail, weather, RAG, and voice integrations |
-| **Advanced Capabilities** | Plan mode, schedule-driven auto mode, skill pipelines, runtime progress events, RAG integration, LLM-powered compaction |
-| **Multi-LLM & Channels** | OpenAI, Anthropic, Google, custom endpoints; Telegram channel with voice; webhooks for external integrations |
-| **Security** | 5 security layers, rate limiting, user allowlists, tool confirmation |
+Use it to run channel-connected agents, extend them with skills, plugins, and MCP servers, and operate them with memory, delayed follow-ups, trace inspection, and Hive-connected control flows. Most setup happens through the built-in **web dashboard**, with deeper behavior defined through runtime config, skills, plugins, and docs.
 
 ---
 
-## Quick Links
+## What you can do with it
 
-### Getting Started
-- [[Quick Start]] — Get running in 5 minutes
-- [[Dashboard]] — Web UI for configuration and chat
-- [[Configuration]] — Runtime config, environment variables, storage layout
-- [[Deployment]] — Docker, systemd, production setup
+| Area | What it gives you |
+|------|--------------------|
+| **Runtime and channels** | Dashboard chat, Telegram, and webhook-driven agent execution with model routing and sandboxed tools |
+| **Extensibility** | Skills, plugin marketplace, plugin-backed integrations, MCP servers, and dynamic tool discovery |
+| **Long-running work** | Auto mode, delayed follow-ups, progressive memory orchestration, and recovery paths |
+| **Control and observability** | Session traces, waterfall views, exported snapshots, and Hive-connected inspection and control |
+| **Operational safety** | Workspace sandboxing, tool confirmations, user allowlists, and layered security checks |
 
-### Core Concepts
-- [[Architecture]] — System design, pipeline, patterns
-- [[Model Routing]] — Tier selection, dynamic upgrades, context overflow
+---
+
+## Quick links
+
+### Getting started
+- [[Quick Start]] — Run the published image and configure the runtime
+- [[Dashboard]] — Web UI for setup, chat, traces, and operations
+- [[Configuration]] — Runtime config, environment variables, and storage layout
+- [[Deployment]] — Docker, local build, and production setup
+
+### Core concepts
+- [[Architecture]] — System design, pipeline, and boundaries
+- [[Model Routing]] — Tiers, dynamic upgrades, and context handling
 - [[Skills]] — Create, configure, and orchestrate skills
-- [[Tools]] — Built-in tools and workspace sandboxing
+- [[Tools]] — Built-in tools, plugin-backed tools, and sandboxing
 - [[MCP]] — Model Context Protocol integration
 
-### Features
+### Runtime features
 - [[Plan Mode]] — Review-before-execute workflow
 - [[Auto Mode]] — Autonomous goal-driven execution
-- [[Memory System]] — Sessions, daily notes, long-term memory
-- [[RAG Integration]] — LightRAG for semantic memory
-- [[Webhooks]] — Inbound HTTP webhooks for external systems
-- [[Security]] — Security layers and hardening
+- [[Memory System]] — Session continuity and persistent memory layers
+- [[RAG Integration]] — Semantic retrieval and graph-backed context
+- [[Hive Integration]] — Hive join, control commands, inspection, and lifecycle signals
+- [[Webhooks]] — Inbound HTTP triggers and external callbacks
+- [[Security]] — Hardening, allowlists, and tool safety
 
 ### Development
-- [[Coding Guide]] — Code style, conventions, commit messages
-- [[Contributing]] — Development workflow, PR process
+- [[Coding Guide]] — Code style, conventions, and commit messages
+- [[Contributing]] — Local workflow and PR process
 - [[Commands]] — Slash commands reference
 - [[FAQ]] — Common questions and troubleshooting
 
 ---
 
-## Tech Stack
-
-| Component | Technology | Version |
-|-----------|-----------|---------|
-| Language | Java | 17+ |
-| Framework | Spring Boot | 4.0.2 |
-| LLM Integration | LangChain4j | 1.0.0-beta1 |
-| Dashboard | React + TypeScript + Vite | 18 / 5.7 / 6 |
-| Messaging | Telegram Bots | 8.2.0 |
-| Browser | Playwright | 1.49.0 |
-| HTTP Client | Feign + OkHttp | 13.5 + 4.12 |
-| Voice | ElevenLabs (STT + TTS) | API v1 |
-| Testing | JUnit 5 + Mockito | — |
-| Code Quality | SpotBugs + PMD + JaCoCo | — |
-
----
-
-## Getting Started (Quick Reference)
+## Getting started (quick reference)
 
 ```bash
-# Build & run
-git clone https://github.com/alexk-dev/golemcore-bot.git
-cd golemcore-bot
-./mvnw compile jib:dockerBuild
+docker pull ghcr.io/alexk-dev/golemcore-bot:latest
 
-docker run -d --name golemcore-bot \
-  --shm-size=256m --cap-add=SYS_ADMIN \
+docker run -d \
+  --name golemcore-bot \
+  --shm-size=256m \
+  --cap-add=SYS_ADMIN \
   -e STORAGE_PATH=/app/workspace \
   -e TOOLS_WORKSPACE=/app/sandbox \
   -v golemcore-bot-data:/app/workspace \
   -v golemcore-bot-sandbox:/app/sandbox \
-  -p 8080:8080 --restart unless-stopped \
-  golemcore-bot:latest
+  -p 8080:8080 \
+  --restart unless-stopped \
+  ghcr.io/alexk-dev/golemcore-bot:latest
 
-# Open dashboard, login with temp password from logs
-open http://localhost:8080/dashboard
+docker logs -f golemcore-bot
 ```
 
-Most settings are configured in the **dashboard**. Typical first-run flow:
+Then:
 
-1. `Setup` or `LLM Providers`
-2. `Model Catalog`
-3. `Model Router`
-4. optional `Plugin Marketplace`
-5. optional `Scheduler` for auto mode
+1. open `http://localhost:8080/dashboard`
+2. sign in with the temporary admin password from the logs
+3. add at least one LLM provider in `Settings`
+4. optionally install plugins, connect MCP-backed skills, or join Hive
 
-Configuration is persisted to `preferences/runtime-config.json` and plugin-specific files under `preferences/plugins/`. See [[Dashboard]] and [[Configuration]] for details.
+See [[Quick Start]] for the fuller setup flow.
+
+---
+
+## Configuration notes
+
+- runtime config is stored in `preferences/runtime-config.json`
+- plugin-specific settings live under `preferences/plugins/<owner>/<plugin>.json`
+- Hive machine state is stored separately from editable runtime config
+
+See [[Configuration]], [[Dashboard]], and [[Hive Integration]] for the detailed behavior and storage layout.
 
 ---
 
